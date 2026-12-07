@@ -1,6 +1,6 @@
 {
 'use strict';
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.0.1';
 /* ================= Helfer ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -961,12 +961,12 @@ function gateView() {
   if (!D.ready) return `<div class="gw">${gateLogo}<div class="spin big"></div></div>`;
   if (D.err) return `<div class="gw">${gateLogo}<div class="gcard"><h2>Keine Verbindung</h2><p>${esc(D.err)}</p><button class="btn g w" data-act="retry">${ic('refresh', 18)}Erneut versuchen</button></div></div>`;
   if (!D.uid) return auth.step === 'code' ? `<div class="gw">${gateLogo}
-    <form class="gcard" data-form="verifyCode"><h2>Schau in dein Postfach</h2><p>Wir haben dir eine E-Mail an <b>${esc(auth.email)}</b> geschickt. Tippe dort auf den Anmelde-Link – oder gib hier den Code ein, falls die Mail einen enthält. Schau auch im Spam-Ordner nach.</p>
+    <form class="gcard" data-form="verifyCode"><h2>Code eingeben</h2><p>Wir haben dir einen Code an <b>${esc(auth.email)}</b> geschickt. Schau auch im Spam-Ordner nach.</p>
       <label class="fl" for="otp">Code aus der E-Mail</label><input class="in codein" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" autofocus>
       <button class="btn g w" type="submit" style="margin-top:14px">${ic('check', 18)}Anmelden</button>
       <div class="glinks"><button class="link" type="button" data-act="resend">Code erneut senden</button><button class="link" type="button" data-act="otherMail">Andere E-Mail</button></div></form></div>`
     : `<div class="gw">${gateLogo}
-    <form class="gcard" data-form="sendCode"><h2>Anmelden</h2><p>Gib deine E-Mail-Adresse ein. Du bekommst eine Mail zum Anmelden – ganz ohne Passwort.</p>
+    <form class="gcard" data-form="sendCode"><h2>Anmelden</h2><p>Gib deine E-Mail-Adresse ein. Du bekommst einen 6-stelligen Code – ganz ohne Passwort.</p>
       <label class="fl" for="mail">E-Mail</label><input class="in" id="mail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="${esc(auth.email)}" placeholder="name@beispiel.de" autofocus>
       <button class="btn g w" type="submit" style="margin-top:14px">Code senden</button></form>
     <p class="hint" style="justify-content:center">${ic('lock', 16)}<span>Neu hier? Bei der ersten Anmeldung wird dein Konto angelegt.</span></p></div>`;
