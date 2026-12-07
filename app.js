@@ -1,0 +1,814 @@
+{
+'use strict';
+/* ================= Helfer ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2 = n => Math.round(n * 100) / 100;
+const eur = n => n.toLocaleString('de-DE', {style:'currency', currency:'EUR', minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2});
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const off = n => ymd(addD(today(), n));
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const MON = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const fmtD = s => { const d = parse(s); return `${WD[d.getDay()]}, ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`; };
+const nDays = (a, b) => Math.round((parse(b) - parse(a)) / 864e5) + 1;
+const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+
+const I = {
+  users:'<path d="M15.5 19v-1.5a3.5 3.5 0 0 0-3.5-3.5H7a3.5 3.5 0 0 0-3.5 3.5V19"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M20.5 19v-1.5a3.5 3.5 0 0 0-2.6-3.4M15 4.2a3.5 3.5 0 0 1 0 6.6"/>',
+  radar:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 18 6"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  inbox:'<path d="M3.5 13h4.5l1.5 2.5h5l1.5-2.5h4.5"/><path d="M6 5h12l2.5 8v5a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18v-5z"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  back:'<path d="M15 5l-7 7 7 7"/>', chevR:'<path d="M9 5l7 7-7 7"/>', chevL:'<path d="M15 5l-7 7 7 7"/>', chevD:'<path d="M5 9l7 7 7-7"/>',
+  pin:'<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  gps:'<circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="8"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5"/>',
+  cal:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  trash:'<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
+  camera:'<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2L9.5 4.5h5L16.3 7h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.3"/>',
+  shield:'<path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/>',
+  leaf:'<path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15"/><path d="M5 19l7-7"/>',
+  bolt:'<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>',
+  clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
+  info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
+  box:'<path d="M3.5 8 12 4l8.5 4v8L12 20l-8.5-4z"/><path d="M3.5 8 12 12l8.5-4M12 12v8"/>',
+  lock:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  tool:'<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5"/><path d="M14.5 6.5 17 4l3 3-2.5 2.5"/>',
+  refresh:'<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
+  spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>'
+};
+const ic = (n, s = 20, w = 1.9) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const MARK = (green = true) => `<img class="mark" src="img/mark-${green ? 'green' : 'navy'}.png" alt="" aria-hidden="true">`;
+const WORDMARK = `<span class="wm">${MARK()}<span>ToolEx</span></span>`;
+
+/* ================= Daten ================= */
+const PLACES = [
+  {id:'innenstadt', label:'Köln-Innenstadt', short:'Innenstadt', lat:50.9375, lng:6.9497},
+  {id:'ehrenfeld', label:'Köln-Ehrenfeld', short:'Ehrenfeld', lat:50.9497, lng:6.9196},
+  {id:'nippes', label:'Köln-Nippes', short:'Nippes', lat:50.9658, lng:6.9533},
+  {id:'suelz', label:'Köln-Sülz', short:'Sülz', lat:50.9216, lng:6.9264},
+  {id:'lindenthal', label:'Köln-Lindenthal', short:'Lindenthal', lat:50.9367, lng:6.9089},
+  {id:'deutz', label:'Köln-Deutz', short:'Deutz', lat:50.9375, lng:6.9750},
+  {id:'kalk', label:'Köln-Kalk', short:'Kalk', lat:50.9406, lng:7.0047},
+  {id:'muelheim', label:'Köln-Mülheim', short:'Mülheim', lat:50.9620, lng:7.0050},
+  {id:'rodenkirchen', label:'Köln-Rodenkirchen', short:'Rodenkirchen', lat:50.8919, lng:6.9925},
+  {id:'bonn', label:'Bonn-Zentrum', short:'Bonn', lat:50.7374, lng:7.0982}
+];
+const place = id => PLACES.find(p => p.id === id) || PLACES[0];
+
+const PEOPLE = {
+  jonas:{id:'jonas', name:'Jonas Weber', place:'ehrenfeld', since:'März 2024', color:'#0E5A70', area:[50.9512, 6.9168]},
+  mira:{id:'mira', name:'Mira Schulz', place:'nippes', since:'Januar 2024', color:'#1E9E55', area:[50.9671, 6.9512]},
+  ben:{id:'ben', name:'Ben Hoffmann', place:'suelz', since:'Mai 2024', color:'#7A4E0E', area:[50.9228, 6.9301]},
+  lea:{id:'lea', name:'Lea Krüger', place:'lindenthal', since:'Februar 2025', color:'#6B3FA0', area:[50.9348, 6.9052]},
+  tom:{id:'tom', name:'Tom Becker', place:'rodenkirchen', since:'Juli 2024', color:'#B23A48', area:[50.8934, 6.9890]}
+};
+const MEMBER_ORDER = ['jonas','mira','ben','lea','tom'];
+
+/* Bosch-Modelldatenbank für „Werkzeug einstellen“ (Suche nach Modell oder Bestellnummer) */
+const BOSCH = [
+  {model:'GSB 18V-55', line:'Professional', order:'06019H5302', type:'Akku-Schlagbohrschrauber', cat:'Elektrowerkzeug', price:6, img:'img/gsb18v55.png?v=3',
+   desc:'Bürstenloser Akku-Schlagbohrschrauber mit 55 Nm und zwei Gängen. Bohrt und schraubt in Holz, Metall und Mauerwerk – ideal für Dübellöcher und Möbelmontage.'},
+  {model:'UniversalDrill 18V-60', line:'Heim & Garten', order:'06039D7000', type:'Akku-Bohrschrauber', cat:'Elektrowerkzeug', price:4, img:'img/udrill.png?v=3',
+   desc:'Kompakter Akku-Bohrschrauber mit bürstenlosem Motor und 13-mm-Schnellspannbohrfutter. Gut für Regale, Möbel und alle Schraubarbeiten rund ums Haus.'},
+  {model:'GBH 2-28 F', line:'Professional', order:'0611267600', type:'Bohrhammer mit SDS plus', cat:'Elektrowerkzeug', price:9, img:'img/gbh228f.png?v=3',
+   desc:'Kräftiger Bohrhammer mit SDS plus, 880 W und 3,2 J Einzelschlagenergie. Mit Wechselfutter – bohrt und meißelt in Beton und Stein.'},
+  {model:'UniversalImpact 18V-60', line:'Heim & Garten', order:'06039D7100', type:'Akku-Schlagbohrschrauber', cat:'Elektrowerkzeug', price:5, img:'img/uimpact.png?v=3',
+   desc:'Akku-Schlagbohrschrauber mit bürstenlosem Motor. Schraubt, bohrt und schlagbohrt in Holz, Metall und Mauerwerk.'},
+  {model:'Uneo Maxx', line:'Heim & Garten', order:'060395230C', type:'Akku-Bohrhammer', cat:'Elektrowerkzeug', price:6, img:'img/uneomaxx.png?v=3',
+   desc:'Handlicher 18-V-Akku-Bohrhammer mit SDS-quick. Mit Schnellspannbohrfutter-Aufsatz auch zum Bohren und Schrauben – perfekt für Wohnungsarbeiten.'},
+  {model:'GSR 18V-55', line:'Professional', order:'06019H5202', type:'Akku-Bohrschrauber', cat:'Elektrowerkzeug', price:5, img:'img/gsr18v55.png?v=3',
+   desc:'Bürstenloser Akku-Bohrschrauber mit 55 Nm, kurz und leicht. Für Schraubarbeiten im Trockenbau, Möbelbau und alle Bohrungen in Holz und Metall.'},
+  {model:'GKS 18V-57-2 L', line:'Professional', order:'06016C1100', type:'Akku-Handkreissäge', cat:'Elektrowerkzeug', price:10, img:'img/gks18v57.png?v=3',
+   desc:'Akku-Handkreissäge mit bürstenlosem Motor und bis zu 57 mm Schnitttiefe. Sägt Holz und Holzwerkstoffe sauber – vom Terrassenbrett bis zur Arbeitsplatte.'}
+];
+
+const SEED = [
+  {id:'gsb', bosch:'GSB 18V-55', owner:'jonas', cond:'Sehr gut', acc:['1 × Akku 18 V 4,0 Ah','Schnellladegerät','Bit-Set 10-tlg.','L-BOXX'], booked:[[5,6]], meet:'Subbelrather Str. 140, Hofeinfahrt – bei Weber klingeln'},
+  {id:'udrill', bosch:'UniversalDrill 18V-60', owner:'mira', cond:'Neuwertig', acc:['1 × Akku 18 V 2,0 Ah','Ladegerät','Doppelbit','Koffer'], booked:[], meet:'Neusser Str. 285, vor dem Fahrradkeller'},
+  {id:'gbh', bosch:'GBH 2-28 F', owner:'ben', cond:'Gut', acc:['Wechselbohrfutter 13 mm','Zusatzgriff','Tiefenanschlag','SDS-plus-Bohrer 6/8/10 mm','Koffer'], booked:[[9,11]], meet:'Zülpicher Str. 230, Werkstatt im Hinterhof'},
+  {id:'uimpact', bosch:'UniversalImpact 18V-60', owner:'mira', cond:'Sehr gut', acc:['1 × Akku 18 V 2,0 Ah','Ladegerät','Steinbohrer-Set'], booked:[[2,3]], meet:'Neusser Str. 285, vor dem Fahrradkeller'},
+  {id:'uneo', bosch:'Uneo Maxx', owner:'lea', cond:'Gut', acc:['1 × Akku 18 V 2,5 Ah','Ladegerät','Schnellspannbohrfutter-Aufsatz','Koffer'], booked:[], meet:'Dürener Str. 199, Eingang Gartenseite'},
+  {id:'gsr', bosch:'GSR 18V-55', owner:'ben', cond:'Sehr gut', acc:['2 × Akku 18 V 2,0 Ah','Ladegerät','Gürtelclip','L-BOXX'], booked:[[0,1]], meet:'Zülpicher Str. 230, Werkstatt im Hinterhof'},
+  {id:'gks', bosch:'GKS 18V-57-2 L', owner:'jonas', cond:'Sehr gut', acc:['Kreissägeblatt Holz 165 mm','Parallelanschlag','1 × Akku 18 V 5,5 Ah','Ladegerät'], booked:[], meet:'Subbelrather Str. 140, Hofeinfahrt – bei Weber klingeln'},
+  {id:'powermax', model:'PowerMax 32/18V P4A', brand:'Gardena', type:'Akku-Rasenmäher', cat:'Garten', price:8, img:'img/powermax.png?v=3', owner:'tom', cond:'Sehr gut',
+   acc:['Grasfangkorb','1 × Akku 18 V 4,0 Ah (POWER FOR ALL)','Ladegerät'], booked:[[4,4]],
+   desc:'Leichter Akku-Rasenmäher mit 32 cm Schnittbreite und zentraler Schnitthöhenverstellung. Passt für kleine Rasenflächen und lässt sich platzsparend zusammenklappen.',
+   meet:'Weißer Str. 58, Garage links'},
+  {id:'easycut', model:'EasyCut 40/18V P4A', brand:'Gardena', type:'Akku-Heckenschere', cat:'Garten', price:5, img:'img/easycut.png?v=3', owner:'lea', cond:'Neuwertig',
+   acc:['Messerschutz','1 × Akku 18 V 2,0 Ah (POWER FOR ALL)','Ladegerät'], booked:[],
+   desc:'Leichte Akku-Heckenschere mit 40 cm Messerlänge für kleine bis mittelgroße Hecken. Schneidet Zweige bis etwa 16 mm sauber und leise.',
+   meet:'Dürener Str. 199, Eingang Gartenseite'}
+].map(s => {
+  const b = s.bosch && BOSCH.find(x => x.model === s.bosch);
+  const p = PEOPLE[s.owner];
+  return Object.assign({brand:'Bosch', line:b?.line, model:b?.model, order:b?.order, type:b?.type, cat:b?.cat, price:b?.price, img:b?.img, desc:b?.desc}, s,
+    {place:p.place, lat:p.area[0] + (s.id.length % 3) * 0.0011, lng:p.area[1] - (s.id.length % 2) * 0.0014, vis:'group'});
+});
+
+/* ================= Zustand ================= */
+const KEY = 'toolex.state.v1';
+let S;
+function fresh() {
+  const t = Date.now();
+  return {
+    v:1, start:{src:'manual', id:'innenstadt', label:'Köln-Innenstadt', lat:50.9375, lng:6.9497},
+    radius:5, garden:false, rcat:'Alle', me:{name:'', place:'innenstadt', meet:''}, own:[],
+    requests:[
+      mkReq({listingId:'gbh', dir:'out', start:off(-2), end:off(3), ins:true, status:'aktiv', created:t - 4 * 864e5,
+        handover:{cond:'Gut', note:'', photo:null, at:off(-2)}}),
+      mkReq({listingId:'uneo', dir:'out', start:off(-1), end:off(1), ins:false, status:'aktiv', created:t - 3 * 864e5,
+        handover:{cond:'Gebrauchsspuren', note:'Leichte Kratzer am Gehäuse, schon vorher vorhanden.', photo:null, at:off(-1)}}),
+      mkReq({listingId:'gks', dir:'out', start:off(7), end:off(8), ins:false, status:'bestaetigt', created:t - 864e5})
+    ]
+  };
+}
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) {}
+  return null;
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+  catch (e) { toast('Speicher voll – Foto bitte kleiner wählen', 'info'); return false; }
+}
+
+const listings = () => SEED.concat(S.own);
+const visible = () => listings().filter(l => l.owner !== 'me' || l.vis === 'group');
+const getL = id => listings().find(l => l.id === id);
+const person = id => id === 'me' ? {id:'me', name:S.me.name || 'Du', place:S.me.place, color:'#071F2C', since:'Dezember 2026'} : PEOPLE[id];
+const initials = n => n === 'Du' ? 'DU' : n.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+const shortName = n => { const p = n.split(/\s+/); return p.length > 1 ? `${p[0]} ${p[1][0]}.` : n; };
+const avatar = (p, cls = '') => `<span class="av ${cls}" style="background:${p.color}">${esc(initials(p.name))}</span>`;
+
+function mkReq(o) {
+  const l = (S && getL(o.listingId)) || SEED.find(x => x.id === o.listingId);
+  const days = nDays(o.start, o.end), rent = r2(days * l.price), fee = r2(rent * 0.1), insAmt = o.ins ? days * 2 : 0;
+  return Object.assign({id:'r' + Math.random().toString(36).slice(2, 9), from:'me', status:'angefragt', created:Date.now(),
+    snap:{model:l.model, brand:l.brand, img:l.img || null, photo:l.photo || null, owner:l.owner, price:l.price, meet:l.meet || ''},
+    days, rent, fee, insAmt, total:r2(rent + fee + insAmt), handover:null, ret:null}, o);
+}
+
+/* Distanz – Luftlinie vom Ausgangspunkt zum Abholgebiet */
+function km(a, b) {
+  const R = 6371, t = x => x * Math.PI / 180;
+  const dLa = t(b.lat - a.lat), dLo = t(b.lng - a.lng);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const dist = l => km(S.start, l);
+const fmtKm = d => d < 1 ? `ca. ${Math.max(100, Math.round(d * 10) * 100)} m` : `ca. ${d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)} km`;
+
+/* Verfügbarkeit */
+const ACTIVE = ['angefragt', 'bestaetigt', 'aktiv'];
+function bookedSet(id) {
+  const set = new Set(), l = getL(id);
+  (l?.booked || []).forEach(([a, b]) => { for (let i = a; i <= b; i++) set.add(off(i)); });
+  S.requests.filter(r => r.listingId === id && ACTIVE.includes(r.status)).forEach(r => {
+    for (let d = parse(r.start); d <= parse(r.end); d = addD(d, 1)) set.add(ymd(d));
+  });
+  return set;
+}
+function nextFree(id) {
+  const b = bookedSet(id);
+  for (let i = 0; i < 90; i++) if (!b.has(off(i))) return i;
+  return -1;
+}
+function availHtml(id) {
+  const n = nextFree(id);
+  if (n === 0) return '<span class="avl">Heute frei</span>';
+  if (n === 1) return '<span class="avl later">Ab morgen frei</span>';
+  if (n < 0) return '<span class="avl later">Ausgebucht</span>';
+  return `<span class="avl later">Frei ab ${fmtD(off(n)).slice(4)}</span>`;
+}
+const availText = id => { const n = nextFree(id); return n === 0 ? 'Heute frei' : n === 1 ? 'Ab morgen' : n < 0 ? 'Ausgebucht' : 'Ab ' + fmtD(off(n)); };
+
+/* ================= Navigation ================= */
+const TABS = ['home', 'radius', 'requests', 'me'];
+let tab = 'home';
+const stacks = {home:[], radius:[], requests:[], me:[]};
+const ui = {q:'', cat:'Alle', reqSeg:'out'};
+const top = () => stacks[tab][stacks[tab].length - 1];
+function go(name, id) { stacks[tab].push({name, id}); render(true); }
+function back() { stacks[tab].pop(); render(true); }
+function switchTab(t) {
+  if (t === tab) { stacks[t] = []; } tab = t; render(true);
+}
+
+function render(scrollTop) {
+  const v = $('#view'), t = top();
+  let html = '';
+  $('#bookbar').hidden = true;
+  v.classList.remove('has-bar');
+  if (t) html = t.name === 'listing' ? viewListing(t.id) : t.name === 'profile' ? viewProfile(t.id) : t.name === 'request' ? viewRequest(t.id) : '';
+  else html = tab === 'home' ? viewHome() : tab === 'radius' ? viewRadius() : tab === 'requests' ? viewRequests() : viewMe();
+  v.innerHTML = html;
+  renderTabbar();
+  if (t?.name === 'listing') mountListing(t.id);
+  if (!t && tab === 'radius') mountRadius();
+  if (!t && tab === 'home') homeGrid();
+  if (scrollTop) window.scrollTo(0, 0);
+}
+function renderTabbar() {
+  const inc = S.requests.filter(r => r.dir === 'in' && r.status === 'angefragt').length;
+  const b = (id, icon, label, badge) => `<button class="tab ${tab === id ? 'on' : ''}" data-tab="${id}" aria-label="${label}" ${tab === id ? 'aria-current="page"' : ''}>${ic(icon, 22)}<span>${label}</span>${badge ? `<span class="bd">${badge}</span>` : ''}</button>`;
+  $('#tabbar').innerHTML = b('home', 'users', 'Gruppen') + b('radius', 'radar', 'Umkreis')
+    + `<button class="fab" data-act="newListing" aria-label="Werkzeug einstellen">${MARK(false)}</button>`
+    + b('requests', 'inbox', 'Anfragen', inc) + b('me', 'user', 'Meine');
+}
+
+/* ================= Bausteine ================= */
+function photoBox(l, cls = '') {
+  const src = l.photo || l.img;
+  return src ? `<img src="${esc(src)}" alt="${esc(l.brand + ' ' + l.model)}" loading="lazy" class="${cls}">` : `<span class="ph-i">${ic(l.cat === 'Garten' ? 'leaf' : 'tool', 44, 1.5)}</span>`;
+}
+function card(l) {
+  const p = person(l.owner);
+  return `<article class="card" data-open="listing:${esc(l.id)}" role="button" tabindex="0" aria-label="${esc(l.model)} ansehen">
+    <div class="ph">${photoBox(l)}<span class="dist">${ic('pin', 12, 2.2)}${fmtKm(dist(l))}</span>${l.owner === 'me' ? '<span class="mine">Dein Angebot</span>' : ''}</div>
+    <div class="cb"><h3>${esc(l.model)}</h3><p class="ty">${esc(l.brand)} · ${esc(l.type)}</p>
+      <div class="prow"><span class="price">${eur(l.price)}<span> /Tag</span></span></div>
+      ${availHtml(l.id)}
+      <button class="owner" data-open="profile:${p.id}" aria-label="Profil von ${esc(p.name)}">${avatar(p)}<span><b>${esc(shortName(p.name))}</b><small>${esc(place(p.place).short)}</small></span></button>
+    </div></article>`;
+}
+const thumb = (snap) => { const s = snap.photo || snap.img; return s ? `<img src="${esc(s)}" alt="">` : ic('tool', 26, 1.6); };
+const STATUS = {angefragt:'Angefragt', bestaetigt:'Bestätigt', aktiv:'Läuft', abgeschlossen:'Abgeschlossen', abgelehnt:'Abgelehnt', storniert:'Zurückgezogen'};
+
+/* ================= Startseite (Gruppen) ================= */
+function viewHome() {
+  const rents = S.requests.filter(r => r.status === 'aktiv' || (r.status === 'bestaetigt')).sort((a, b) => a.end.localeCompare(b.end));
+  const feat = getL('gks');
+  return `<div class="top">
+    <button class="pill" data-act="group">${'<span class="gi">' + ic('users', 18) + '</span>'}Werkstattfreunde ${ic('chevD', 16)}</button>
+    <button class="loc" data-act="location" aria-label="Ausgangspunkt ändern">${ic(S.start.src === 'gps' ? 'gps' : 'pin', 16)}<span>${esc(S.start.label)}</span></button>
+  </div>
+  <h1 class="hero-t">Leihen.<br><em>Loslegen.</em></h1>
+  <label class="search">${ic('search', 20)}<input id="q" type="search" placeholder="Werkzeug oder Modell suchen" value="${esc(ui.q)}" autocomplete="off" enterkeyhint="search"><span class="sr">Suche</span></label>
+  <div class="chips" id="cats">${['Alle', 'Elektrowerkzeug', 'Garten'].map(c => `<button class="chip ${ui.cat === c ? 'on' : ''}" data-cat="${c}">${c === 'Garten' ? ic('leaf', 16) : c === 'Elektrowerkzeug' ? ic('bolt', 16) : ''}${c}</button>`).join('')}</div>
+  <div id="homeTop" ${ui.q ? 'hidden' : ''}>
+    <button class="feat" data-open="listing:gks">
+      <div class="ft"><span class="tag">${ic('spark', 14)}Highlight der Woche</span><h3>Mach den ersten Schnitt.</h3><p>${esc(feat.brand)} ${esc(feat.model)} · ${eur(feat.price)}/Tag</p><span class="go">Ansehen ${ic('chevR', 16, 2.4)}</span></div>
+      <div class="fi"><img src="${feat.img}" alt="${esc(feat.model)}"></div>
+    </button>
+    <h2 class="h2">Laufende Mieten <small>${rents.length ? plural(rents.length, 'Miete', 'Mieten') : ''}</small></h2>
+    ${rents.length ? `<div class="rents">${rents.map(r => {
+      const left = Math.round((parse(r.end) - today()) / 864e5);
+      const p = person(r.dir === 'out' ? r.snap.owner : r.from);
+      const due = r.status === 'bestaetigt' ? `<span class="due">${ic('cal', 14)}Abholung ${fmtD(r.start)}</span>`
+        : `<span class="due ${left <= 1 ? 'warn' : ''}">${ic('clock', 14)}Rückgabe ${left === 0 ? 'heute' : left === 1 ? 'morgen' : fmtD(r.end)}</span>`;
+      return `<button class="rent" data-open="request:${r.id}"><span class="th">${thumb(r.snap)}</span><span><b>${esc(r.snap.model)}</b><small>${r.dir === 'out' ? 'von' : 'an'} ${esc(shortName(p.name))}</small>${due}</span></button>`;
+    }).join('')}</div>` : `<div class="empty"><b>Gerade nichts ausgeliehen</b>Such dir ein Werkzeug aus der Gruppe aus.</div>`}
+  </div>
+  <h2 class="h2" id="gridTitle"></h2>
+  <div class="grid" id="grid"></div>
+  <div class="foot">${WORDMARK}<span>Werkzeug teilen im Freundeskreis</span></div>`;
+}
+function homeGrid() {
+  const q = ui.q.trim().toLowerCase().replace(/\s+/g, ' ');
+  const items = visible().filter(l => (ui.cat === 'Alle' || l.cat === ui.cat) &&
+    (!q || `${l.brand} ${l.model} ${l.type} ${l.cat} ${person(l.owner).name}`.toLowerCase().includes(q))).sort((a, b) => dist(a) - dist(b));
+  $('#gridTitle').innerHTML = `${q ? 'Suchergebnisse' : 'Angebote in der Gruppe'} <small>${plural(items.length, 'Angebot', 'Angebote')}</small>`;
+  $('#grid').innerHTML = items.length ? items.map(card).join('') : `<div class="empty" style="grid-column:1/-1"><b>Nichts gefunden</b>Versuch es mit einem anderen Begriff oder einer anderen Kategorie.</div>`;
+  const ht = $('#homeTop'); if (ht) ht.hidden = !!q;
+}
+
+/* ================= Umkreissuche ================= */
+function viewRadius() {
+  return `<h1 class="ptitle">Was ist in der Nähe?</h1><p class="psub">Entfernungen als ungefähre Luftlinie vom Ausgangspunkt zum Abholgebiet.</p>
+  <div class="startc"><div class="sl"><span class="gi">${ic(S.start.src === 'gps' ? 'gps' : 'pin', 20)}</span><span><small>Ausgangspunkt${S.start.src === 'gps' ? ' · GPS' : ' · manuell gewählt'}</small><b>${esc(S.start.label)}</b></span></div>
+    <div class="row2"><button class="btn g" data-act="gps">${ic('gps', 18)}GPS nutzen</button><button class="btn o" data-act="location">${ic('pin', 18)}Ort wählen</button></div></div>
+  <div class="range"><div class="rl"><span>Suchradius</span><b id="rv">${S.radius} km</b></div>
+    <input type="range" id="rad" min="1" max="30" step="1" value="${S.radius}" aria-label="Suchradius in Kilometern">
+    <div class="ticks"><span>1 km</span><span>10</span><span>20</span><span>30 km</span></div></div>
+  <div class="chips" id="rcats">${['Alle', 'Elektrowerkzeug', 'Garten'].map(c => `<button class="chip ${S.rcat === c ? 'on' : ''}" data-rcat="${c}">${c === 'Garten' ? ic('leaf', 16) : c === 'Elektrowerkzeug' ? ic('bolt', 16) : ''}${c}</button>`).join('')}</div>
+  <div class="radar" id="radar"></div>
+  <h2 class="h2" id="rTitle"></h2>
+  <div class="grid" id="rgrid"></div>`;
+}
+function mountRadius() {
+  const rad = $('#rad');
+  const upd = () => {
+    S.radius = +rad.value; rad.style.setProperty('--p', ((S.radius - 1) / 29 * 100) + '%');
+    $('#rv').textContent = S.radius + ' km'; save(); radiusResults();
+  };
+  rad.addEventListener('input', upd); upd();
+}
+function radiusResults() {
+  const all = visible().filter(l => S.rcat === 'Alle' || l.cat === S.rcat).map(l => ({l, d:dist(l)})).sort((a, b) => a.d - b.d);
+  const inR = all.filter(x => x.d <= S.radius);
+  $('#rTitle').innerHTML = `${plural(inR.length, 'Angebot', 'Angebote')} im Umkreis <small>bis ${S.radius} km</small>`;
+  $('#rgrid').innerHTML = inR.length ? inR.map(x => card(x.l)).join('') :
+    `<div class="empty" style="grid-column:1/-1"><b>Nichts im Umkreis</b>Vergrößere den Radius oder wähle einen anderen Ausgangspunkt.<br><button class="btn n s" style="margin-top:12px" data-act="radPlus">Radius auf ${Math.min(30, S.radius + 5)} km</button></div>`;
+  // Radar
+  const W = 320, C = 160, ring = 112, view = S.radius * 1.35, s = ring / S.radius;
+  const dots = all.map(({l, d}) => {
+    const dx = (l.lng - S.start.lng) * Math.cos(S.start.lat * Math.PI / 180) * 111.32, dy = (l.lat - S.start.lat) * 110.57;
+    let x = dx * s, y = -dy * s; const len = Math.hypot(x, y), max = 148;
+    if (len > max) { x = x / len * max; y = y / len * max; }
+    const inside = d <= S.radius;
+    return `<g data-open="listing:${esc(l.id)}" style="cursor:pointer"><circle cx="${C + x}" cy="${C + y}" r="${inside ? 11 : 6}" fill="${inside ? (l.cat === 'Garten' ? '#1E9E55' : '#32C572') : '#B7C6BE'}" stroke="#fff" stroke-width="2.5"/>${inside ? `<title>${esc(l.model)} · ${fmtKm(d)}</title>` : ''}</g>`;
+  }).join('');
+  $('#radar').innerHTML = `<svg viewBox="0 0 ${W} ${W}" role="img" aria-label="Umkreiskarte mit ${inR.length} Angeboten im Radius">
+    <defs><radialGradient id="rg"><stop offset="0" stop-color="#32C572" stop-opacity=".22"/><stop offset="1" stop-color="#32C572" stop-opacity=".05"/></radialGradient></defs>
+    <rect width="${W}" height="${W}" rx="18" fill="#EEF4F0"/>
+    ${[0.33, 0.66].map(f => `<circle cx="${C}" cy="${C}" r="${ring * f}" fill="none" stroke="#D3E1D9" stroke-dasharray="3 5"/>`).join('')}
+    <circle cx="${C}" cy="${C}" r="${ring}" fill="url(#rg)" stroke="#32C572" stroke-width="2"/>
+    <text x="${C}" y="${C - ring - 8}" text-anchor="middle" font-size="12" font-weight="700" fill="#1E9E55">${S.radius} km</text>
+    ${dots}
+    <circle cx="${C}" cy="${C}" r="9" fill="#071F2C" stroke="#fff" stroke-width="3"/>
+  </svg><div class="legend"><span><i style="background:#071F2C"></i>Ausgangspunkt</span><span><i style="background:#32C572"></i>im Radius</span><span><i style="background:#B7C6BE"></i>außerhalb</span></div>`;
+}
+
+/* ================= Produktseite ================= */
+function mapSvg(l) {
+  const lat0 = S.start.lat, k = Math.cos(lat0 * Math.PI / 180) * 111.32;
+  const dx = (l.lng - S.start.lng) * k, dy = (l.lat - lat0) * 110.57, d = km(S.start, l);
+  const W = 340, H = 190;
+  const sc = Math.min(110 / Math.max(Math.abs(dx), 0.4), 55 / Math.max(Math.abs(dy), 0.4), 140);
+  const ax = W / 2 + dx * sc / 2, ay = H / 2 - dy * sc / 2, sx = W / 2 - dx * sc / 2, sy = H / 2 + dy * sc / 2;
+  const rr = Math.max(18, Math.min(42, 0.5 * sc));
+  let seed = [...l.id].reduce((a, c) => a + c.charCodeAt(0), 7);
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  let streets = '';
+  for (let i = 0; i < 7; i++) { const y = rnd() * H, y2 = y + (rnd() - .5) * 80; streets += `<path d="M-10 ${y.toFixed(0)} L${W + 10} ${y2.toFixed(0)}" stroke="#fff" stroke-width="${i % 3 ? 4 : 7}"/>`; }
+  for (let i = 0; i < 6; i++) { const x = rnd() * W, x2 = x + (rnd() - .5) * 90; streets += `<path d="M${x.toFixed(0)} -10 L${x2.toFixed(0)} ${H + 10}" stroke="#fff" stroke-width="${i % 2 ? 4 : 6}"/>`; }
+  const pk = `<rect x="${(rnd() * 240).toFixed(0)}" y="${(rnd() * 120).toFixed(0)}" width="70" height="44" rx="10" fill="#CFE6D6"/>`;
+  const lab = (x, y, t, dark) => { const w = t.length * 6.6 + 16, X = Math.max(4, Math.min(W - w - 4, x - w / 2)), Y = Math.max(4, Math.min(H - 26, y)); return `<rect x="${X}" y="${Y}" width="${w}" height="22" rx="11" fill="${dark ? '#071F2C' : '#fff'}"/><text x="${X + w / 2}" y="${Y + 15}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${dark ? '#fff' : '#071F2C'}">${esc(t)}</text>`; };
+  const same = d < 0.25;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ungefähre Lage des Abholgebiets, ${fmtKm(d)} Luftlinie">
+    <rect width="${W}" height="${H}" fill="#E4EDE7"/>${pk}<path d="M${W * .72} -10 C ${W * .62} ${H * .3}, ${W * .9} ${H * .6}, ${W * .78} ${H + 10}" stroke="#BFDCEB" stroke-width="22" fill="none"/>${streets}
+    ${same ? '' : `<path d="M${sx} ${sy} L${ax} ${ay}" stroke="#071F2C" stroke-width="2" stroke-dasharray="5 5"/>`}
+    <circle cx="${ax}" cy="${ay}" r="${rr}" fill="rgba(50,197,114,.28)" stroke="#1E9E55" stroke-width="2"/>
+    ${same ? '' : `<circle cx="${sx}" cy="${sy}" r="7" fill="#071F2C" stroke="#fff" stroke-width="3"/>`}
+    ${lab(ax, ay + rr + 4 > H - 26 ? ay - rr - 26 : ay + rr + 4, 'Abholgebiet ' + place(l.place).short, false)}
+    ${same ? '' : lab(sx, sy + 12 > H - 26 ? sy - 34 : sy + 12, 'Ausgangspunkt', true)}
+  </svg>`;
+}
+function viewListing(id) {
+  const l = getL(id);
+  if (!l) return `<div class="dbar" style="margin-bottom:20px"><button class="rb" data-act="back" aria-label="Zurück">${ic('back', 20)}</button></div><div class="empty"><b>Angebot nicht mehr verfügbar</b>Es wurde entfernt.</div>`;
+  const p = person(l.owner), mine = l.owner === 'me';
+  const more = visible().filter(x => x.owner === l.owner && x.id !== l.id);
+  return `<div class="dhead"><div class="dbar"><button class="rb" data-act="back" aria-label="Zurück">${ic('back', 20)}</button>${mine ? `<button class="rb" data-act="delListing" data-id="${esc(l.id)}" aria-label="Angebot löschen" style="color:var(--red)">${ic('trash', 20)}</button>` : ''}</div>
+    <div class="dimg">${photoBox(l)}</div></div>
+  <div class="dbody">
+    <p class="brand">${esc(l.brand)}${l.line ? ' ' + esc(l.line) : ''} · ${esc(l.cat)}</p>
+    <h1 class="dtitle">${esc(l.model)}</h1>
+    <p class="dsub">${esc(l.type)}${l.order ? ` · Best.-Nr. ${esc(l.order)}` : ''}</p>
+    <div class="facts"><div class="fact"><small>Zustand</small><b>${esc(l.cond)}</b></div><div class="fact"><small>Verfügbar</small><b>${availText(l.id)}</b></div><div class="fact"><small>Entfernung</small><b>${fmtKm(dist(l)).replace('ca. ', '')}</b></div></div>
+    <button class="ownrow" data-open="profile:${p.id}">${avatar(p, 'm')}<span><small>Verliehen von</small><b>${esc(mine ? 'Dir' : p.name)}</b><small>${esc(place(l.place).label)}</small></span>${ic('chevR', 20)}</button>
+    ${l.acc?.length ? `<div class="box"><h3>${ic('box', 18)}Zubehör</h3><div class="acc">${l.acc.map(a => `<span>${esc(a)}</span>`).join('')}</div></div>` : ''}
+    ${l.desc ? `<div class="box"><h3>Beschreibung</h3><p>${esc(l.desc)}</p></div>` : ''}
+    <div class="box"><h3>${ic('pin', 18)}Ungefähre Lage</h3><div class="map">${mapSvg(l)}</div>
+      <p class="mapnote">${ic('info', 18)}<span><b>${fmtKm(dist(l))} Luftlinie</b> von ${esc(S.start.label)} zum Abholgebiet ${esc(place(l.place).short)}. Der genaue Treffpunkt erscheint nach der Bestätigung.</span></p></div>
+    ${more.length ? `<h2 class="h2">Mehr von ${esc(mine ? 'dir' : p.name.split(' ')[0])}</h2><div class="hs">${more.map(card).join('')}</div>` : ''}
+  </div>`;
+}
+function mountListing(id) {
+  const l = getL(id); if (!l) return;
+  const bb = $('#bookbar'), mine = l.owner === 'me';
+  bb.innerHTML = mine
+    ? `<div class="bp"><b>${eur(l.price)}</b><span> /Tag</span><small>${l.vis === 'group' ? 'Sichtbar für Werkstattfreunde' : 'Nur für dich sichtbar'}</small></div><button class="btn r" data-act="delListing" data-id="${esc(l.id)}">${ic('trash', 18)}Löschen</button>`
+    : `<div class="bp"><b>${eur(l.price)}</b><span> /Tag</span><small>+ 10 % Gebühr</small></div><button class="btn g" data-act="book" data-id="${esc(l.id)}">${ic('cal', 18)}Zeitraum wählen</button>`;
+  bb.hidden = false; $('#view').classList.add('has-bar');
+}
+
+/* ================= Profil ================= */
+function viewProfile(pid) {
+  const p = person(pid), items = (pid === 'me' ? S.own : visible().filter(l => l.owner === pid));
+  return `<div class="dbar" style="margin-bottom:16px"><button class="rb" data-act="back" aria-label="Zurück">${ic('back', 20)}</button></div>
+  <div class="prof">${avatar(p, 'l')}<span><b>${esc(pid === 'me' ? (S.me.name || 'Dein Profil') : p.name)}</b><small>${esc(place(p.place).label)} · dabei seit ${esc(p.since)}</small></span></div>
+  <div class="stats"><div><b>${items.length}</b><small>Angebote</small></div><div><b>${pid === 'me' ? S.requests.filter(r => r.dir === 'in' && r.status === 'abgeschlossen').length : (items.length * 3 + 2)}</b><small>Verleihungen</small></div><div><b>${fmtKm(km(S.start, {lat:place(p.place).lat, lng:place(p.place).lng})).replace('ca. ', '')}</b><small>entfernt</small></div></div>
+  <h2 class="h2">Angebote von ${esc(pid === 'me' ? 'dir' : p.name.split(' ')[0])}</h2>
+  ${items.length ? `<div class="grid">${items.map(card).join('')}</div>` : '<div class="empty"><b>Noch keine Angebote</b></div>'}`;
+}
+
+/* ================= Anfragen ================= */
+function viewRequests() {
+  const out = S.requests.filter(r => r.dir === 'out'), inc = S.requests.filter(r => r.dir === 'in');
+  const openIn = inc.filter(r => r.status === 'angefragt').length;
+  const list = (ui.reqSeg === 'out' ? out : inc).slice().sort((a, b) => order(a) - order(b) || b.created - a.created);
+  return `<h1 class="ptitle">Anfragen</h1><p class="psub">Deine Mieten und Anfragen an deine Werkzeuge.</p>
+  <div class="seg" role="tablist"><button class="${ui.reqSeg === 'out' ? 'on' : ''}" data-seg="out" role="tab">Ich leihe (${out.length})</button><button class="${ui.reqSeg === 'in' ? 'on' : ''}" data-seg="in" role="tab">Ich verleihe${openIn ? `<span class="n">${openIn}</span>` : ` (${inc.length})`}</button></div>
+  ${list.length ? list.map(reqCard).join('') : `<div class="empty"><b>${ui.reqSeg === 'out' ? 'Noch keine Anfragen' : 'Noch keine Anfragen an dich'}</b>${ui.reqSeg === 'out' ? 'Wähle ein Werkzeug und einen Zeitraum.' : 'Stell ein Werkzeug ein – Anfragen deiner Gruppe landen hier.'}<br><button class="btn n s" style="margin-top:12px" data-act="${ui.reqSeg === 'out' ? 'toHome' : 'newListing'}">${ui.reqSeg === 'out' ? 'Katalog öffnen' : 'Werkzeug einstellen'}</button></div>`}`;
+}
+const order = r => ({angefragt:0, bestaetigt:1, aktiv:2, abgeschlossen:3, abgelehnt:4, storniert:4}[r.status]);
+function reqCard(r) {
+  const p = person(r.dir === 'out' ? r.snap.owner : r.from);
+  return `<button class="req" data-open="request:${r.id}"><span class="th">${thumb(r.snap)}</span><span><b>${esc(r.snap.model)}</b><small>${r.dir === 'out' ? 'von' : 'für'} ${esc(p.name)} · ${fmtD(r.start)}${r.start !== r.end ? ' – ' + fmtD(r.end) : ''}</small>
+    <span class="rr"><span class="st ${r.status}">${STATUS[r.status]}</span><b style="font-size:15px">${eur(r.dir === 'out' ? r.total : r.rent)}</b></span></span></button>`;
+}
+function viewRequest(id) {
+  const r = S.requests.find(x => x.id === id);
+  if (!r) return `<div class="dbar"><button class="rb" data-act="back" aria-label="Zurück">${ic('back', 20)}</button></div>`;
+  const out = r.dir === 'out', p = person(out ? r.snap.owner : r.from);
+  const stepIdx = {angefragt:0, bestaetigt:1, aktiv:2, abgeschlossen:3}[r.status] ?? -1;
+  const steps = ['Angefragt', 'Bestätigt', 'Übergeben', 'Zurück'].map((s, i) => `<div class="${i <= stepIdx ? 'd' : ''}">${s}</div>`).join('');
+  const confirmed = ['bestaetigt', 'aktiv', 'abgeschlossen'].includes(r.status);
+  const proto = (t, x) => x ? `<div class="proto"><span><small>${t} · ${fmtD(x.at)}</small><span class="cond ${esc(x.cond)}">${esc(x.cond)}</span>${x.note ? `<small style="color:var(--ink);margin-top:4px">${esc(x.note)}</small>` : ''}</span>${x.photo ? `<img src="${x.photo}" alt="Foto ${t}">` : ''}</div>` : '';
+  let acts = '';
+  if (r.status === 'angefragt' && !out) acts = `<div class="row2"><button class="btn r" data-act="decline" data-id="${r.id}">${ic('x', 18)}Ablehnen</button><button class="btn g" data-act="confirm" data-id="${r.id}">${ic('check', 18)}Bestätigen</button></div>`;
+  if (r.status === 'angefragt' && out) acts = `<p class="hint">${ic('clock', 16)}<span>${esc(p.name.split(' ')[0])} wurde benachrichtigt und bestätigt in der Regel schnell.</span></p><button class="btn o w" data-act="withdraw" data-id="${r.id}">Anfrage zurückziehen</button>`;
+  if (r.status === 'bestaetigt') acts = `<button class="btn n w" data-act="proto" data-kind="handover" data-id="${r.id}">${ic('camera', 18)}Übergabe erfassen</button>`;
+  if (r.status === 'aktiv') acts = `<button class="btn g w" data-act="proto" data-kind="ret" data-id="${r.id}">${ic('check', 18)}Rückgabe erfassen</button>`;
+  return `<div class="dbar" style="margin-bottom:14px"><button class="rb" data-act="back" aria-label="Zurück">${ic('back', 20)}</button><span class="st ${r.status}">${STATUS[r.status]}</span></div>
+  <button class="req" data-open="listing:${esc(r.listingId)}" style="box-shadow:none"><span class="th">${thumb(r.snap)}</span><span><b style="font-size:18px">${esc(r.snap.model)}</b><small>${esc(r.snap.brand)} · ${eur(r.snap.price)}/Tag</small><small>${out ? 'Verleiher' : 'Mieter'}: <b style="display:inline;font-size:12.5px">${esc(p.name)}</b></small></span></button>
+  ${stepIdx >= 0 ? `<div class="box"><div class="steps">${steps}</div></div>` : ''}
+  <div class="box"><h3>${ic('cal', 18)}Zeitraum</h3><div class="kv"><span>Abholung</span><b>${fmtD(r.start)}</b></div><div class="kv"><span>Rückgabe</span><b>${fmtD(r.end)}</b></div><div class="kv"><span>Dauer</span><b>${plural(r.days, 'Tag', 'Tage')}</b></div></div>
+  <div class="box"><h3>Kosten</h3>${bill(r.days, r.snap.price, r.insAmt > 0, !out)}</div>
+  <div class="box"><h3>${ic('pin', 18)}Treffpunkt</h3>${confirmed
+    ? `<div class="meet open">${ic('pin', 22)}<span><b>${esc(r.snap.meet || 'Wird noch abgestimmt')}</b>${esc(place(out ? getL(r.listingId)?.place || p.place : S.me.place).label)}</span></div>`
+    : `<div class="meet lock">${ic('lock', 22)}<span><b>Wird nach Bestätigung angezeigt</b>${r.status !== 'angefragt' ? 'Diese Anfrage ist nicht aktiv.' : out ? 'Bis dahin siehst du nur das ungefähre Abholgebiet.' : 'Du legst ihn beim Bestätigen fest.'}</span></div>`}</div>
+  ${r.handover || r.ret ? `<div class="box"><h3>${ic('camera', 18)}Protokoll</h3>${proto('Übergabe', r.handover)}${proto('Rückgabe', r.ret)}</div>` : ''}
+  <div class="actions">${acts}</div>`;
+}
+function bill(days, price, ins, lender) {
+  const rent = r2(days * price), fee = r2(rent * 0.1), ia = ins ? days * 2 : 0;
+  if (lender) return `<div class="kv"><span>Miete (${plural(days, 'Tag', 'Tage')} × ${eur(price)})</span><b>${eur(rent)}</b></div><div class="kv tot"><span>Du erhältst</span><b>${eur(rent)}</b></div><p class="hint">${ic('info', 16)}<span>Die 10 % ToolEx-Gebühr trägt der Mieter. Es wird keine Zahlung ausgeführt.</span></p>`;
+  return `<div class="kv"><span>Miete (${plural(days, 'Tag', 'Tage')} × ${eur(price)})</span><b>${eur(rent)}</b></div>
+    <div class="kv"><span>ToolEx-Gebühr (10 %)</span><b>${eur(fee)}</b></div>
+    <div class="kv"><span>Versicherungsvormerkung</span><b>${ins ? eur(ia) : '–'}</b></div>
+    <div class="kv tot"><span>Gesamt</span><b>${eur(r2(rent + fee + ia))}</b></div>`;
+}
+
+/* ================= Meine ================= */
+function viewMe() {
+  const me = person('me');
+  const lent = S.requests.filter(r => r.dir === 'out').length;
+  return `<h1 class="ptitle">Meine</h1><p class="psub">Profil, eigene Angebote und Einstellungen.</p>
+  <div class="prof">${avatar(me, 'l')}<span><b>${esc(S.me.name || 'Dein Profil')}</b><small>Werkstattfreunde · ${esc(place(S.me.place).short)}</small></span><button class="btn o s" data-act="editName" style="background:transparent;color:#fff;border-color:#2E5263">${ic('edit', 16)}${S.me.name ? 'Ändern' : 'Name'}</button></div>
+  <div class="stats"><div><b>${S.own.length}</b><small>Angebote</small></div><div><b>${lent}</b><small>Ausgeliehen</small></div><div><b>${S.requests.filter(r => r.dir === 'in').length}</b><small>Anfragen</small></div></div>
+  <h2 class="h2">Meine Angebote <small>${S.own.length ? plural(S.own.length, 'Angebot', 'Angebote') : ''}</small></h2>
+  ${S.own.length ? S.own.map(l => `<div class="li"><span class="th">${photoBox(l)}</span><button class="tx" data-open="listing:${esc(l.id)}"><b>${esc(l.model)}</b><small>${eur(l.price)}/Tag · ${l.vis === 'group' ? 'sichtbar' : 'nur für dich'} · ${esc(l.cond)}</small></button><button class="ib m" data-open="listing:${esc(l.id)}" aria-label="${esc(l.model)} öffnen">${ic('chevR', 20)}</button><button class="ib r" data-act="delListing" data-id="${esc(l.id)}" aria-label="${esc(l.model)} löschen">${ic('trash', 20)}</button></div>`).join('')
+    : `<div class="empty"><b>Du verleihst noch nichts</b>Tipp auf den grünen Button und stell dein erstes Werkzeug ein.<br><button class="btn g s" style="margin-top:12px" data-act="newListing">${ic('plus', 18)}Werkzeug einstellen</button></div>`}
+  <h2 class="h2">Einstellungen</h2>
+  <button class="setrow" data-act="location">${ic(S.start.src === 'gps' ? 'gps' : 'pin', 22)}<span class="tx"><b>Ausgangspunkt</b><small>${esc(S.start.label)} – für Entfernungen und Umkreissuche</small></span>${ic('chevR', 18)}</button>
+  <button class="setrow" data-act="group">${ic('users', 22)}<span class="tx"><b>Gruppe Werkstattfreunde</b><small>6 Mitglieder</small></span>${ic('chevR', 18)}</button>
+  <button class="setrow" data-act="reset">${ic('refresh', 22)}<span class="tx"><b>Beispieldaten wiederherstellen</b><small>Eigene Angebote und Anfragen auf diesem Gerät löschen</small></span>${ic('chevR', 18)}</button>
+  <div class="foot">${WORDMARK}<span>Daten bleiben auf diesem Gerät gespeichert</span></div>`;
+}
+
+/* ================= Overlays ================= */
+let stackLayers = [];
+function sheet(title, body, foot = '', full = false) {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  const sh = document.createElement('section'); sh.className = 'sheet' + (full ? ' full' : '');
+  sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.setAttribute('aria-label', title);
+  sh.innerHTML = `<div class="sh-h"><h2>${esc(title)}</h2><button class="x" data-close aria-label="Schließen">${ic('x', 20)}</button></div><div class="sh-b">${body}</div>${foot ? `<div class="sh-f">${foot}</div>` : ''}`;
+  $('#layer').append(ov, sh);
+  const close = () => { ov.classList.remove('show'); sh.classList.remove('show'); setTimeout(() => { ov.remove(); sh.remove(); }, 280); stackLayers = stackLayers.filter(x => x !== api); document.body.style.overflow = stackLayers.length ? 'hidden' : ''; };
+  const api = {el:sh, close};
+  ov.addEventListener('click', close);
+  sh.addEventListener('click', e => { if (e.target.closest('[data-close]')) close(); });
+  stackLayers.push(api); document.body.style.overflow = 'hidden';
+  requestAnimationFrame(() => { ov.classList.add('show'); sh.classList.add('show'); });
+  return api;
+}
+function ask(title, text, okLabel, danger, onOk, single) {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  const d = document.createElement('div'); d.className = 'dlg'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true');
+  d.innerHTML = `<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="${single ? 'actions' : 'row2'}">${single ? '' : '<button class="btn o" data-no>Abbrechen</button>'}<button class="btn ${danger ? 'r' : 'g'}" data-ok>${esc(okLabel)}</button></div>`;
+  $('#layer').append(ov, d);
+  const close = () => { ov.classList.remove('show'); d.classList.remove('show'); setTimeout(() => { ov.remove(); d.remove(); }, 220); };
+  ov.onclick = close; const no = d.querySelector('[data-no]'); if (no) no.onclick = close;
+  d.querySelector('[data-ok]').onclick = () => { close(); onOk(); };
+  requestAnimationFrame(() => { ov.classList.add('show'); d.classList.add('show'); });
+  d.querySelector('[data-ok]').focus();
+}
+let toastT;
+function toast(msg, icon = 'check') {
+  const t = $('#toast'); t.innerHTML = ic(icon, 18) + `<span>${esc(msg)}</span>`;
+  t.classList.toggle('up', !$('#bookbar').hidden);
+  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/* Gruppe */
+function openGroup() {
+  const s = sheet('Werkstattfreunde', `<p class="psub" style="margin:0 0 12px">6 Mitglieder · Werkzeug teilen in Köln</p>
+    ${MEMBER_ORDER.map(id => { const p = PEOPLE[id], n = visible().filter(l => l.owner === id).length; return `<button class="setrow" data-open="profile:${id}">${avatar(p, 'm')}<span class="tx"><b>${esc(p.name)}</b><small>${esc(place(p.place).label)} · ${plural(n, 'Angebot', 'Angebote')}</small></span>${ic('chevR', 18)}</button>`; }).join('')}
+    <div class="setrow">${avatar(person('me'), 'm')}<span class="tx"><b>${esc(S.me.name || 'Du')}</b><small>${esc(place(S.me.place).label)} · ${plural(S.own.length, 'Angebot', 'Angebote')}</small></span></div>`);
+  s.el.addEventListener('click', e => { if (e.target.closest('[data-open]')) s.close(); });
+}
+
+/* Ausgangspunkt: GPS nach Freigabe oder manuelle Ortswahl */
+function openLocation(gpsFirst) {
+  const body = `<div class="gpsbox"><b>${ic('gps', 18)} Aktuellen Standort verwenden</b><p>ToolEx fragt deinen Standort nur nach deiner Freigabe ab und speichert ihn ausschließlich auf diesem Gerät. Angebote zeigen nur ungefähre Abholgebiete.</p><button class="btn g w" data-gps>${ic('gps', 18)}Standort freigeben</button><p id="gpsMsg" style="margin:10px 0 0" hidden></p></div>
+    <label class="fl" for="ps">Oder Ort manuell wählen</label><input class="in" id="ps" placeholder="Stadtteil suchen" autocomplete="off">
+    <div class="placelist" id="pl" style="margin-top:8px"></div>`;
+  const s = sheet('Ausgangspunkt', body);
+  const draw = () => {
+    const q = $('#ps', s.el).value.trim().toLowerCase();
+    $('#pl', s.el).innerHTML = PLACES.filter(p => !q || p.label.toLowerCase().includes(q)).map(p =>
+      `<button data-place="${p.id}" class="${S.start.src === 'manual' && S.start.id === p.id ? 'on' : ''}">${ic('pin', 20)}${esc(p.label)}${S.start.src === 'manual' && S.start.id === p.id ? `<small>gewählt</small>` : ''}</button>`).join('') || '<p class="psub">Kein Ort gefunden.</p>';
+  };
+  draw();
+  $('#ps', s.el).addEventListener('input', draw);
+  s.el.addEventListener('click', e => {
+    const b = e.target.closest('[data-place]');
+    if (b) { const p = place(b.dataset.place); S.start = {src:'manual', id:p.id, label:p.label, lat:p.lat, lng:p.lng}; save(); s.close(); render(); toast('Ausgangspunkt: ' + p.label, 'pin'); }
+    if (e.target.closest('[data-gps]')) requestGps(s);
+  });
+  if (gpsFirst) setTimeout(() => $('[data-gps]', s.el)?.focus(), 300);
+}
+function requestGps(s) {
+  const msg = $('#gpsMsg', s.el), btn = $('[data-gps]', s.el);
+  const fail = t => { msg.hidden = false; msg.style.color = '#FFD3CB'; msg.textContent = t + ' Wähle deinen Ort stattdessen unten manuell.'; btn.disabled = false; btn.innerHTML = ic('gps', 18) + 'Erneut versuchen'; };
+  if (!('geolocation' in navigator)) return fail('Dieses Gerät stellt keinen Standort bereit.');
+  btn.disabled = true; btn.textContent = 'Standort wird ermittelt …';
+  try {
+    navigator.geolocation.getCurrentPosition(pos => {
+      S.start = {src:'gps', id:'gps', label:'Aktueller Standort', lat:pos.coords.latitude, lng:pos.coords.longitude};
+      save(); s.close(); render(); toast('GPS-Standort übernommen', 'gps');
+    }, err => fail(err.code === 1 ? 'Standortfreigabe wurde nicht erteilt.' : 'Standort konnte nicht ermittelt werden.'), {enableHighAccuracy:false, timeout:10000, maximumAge:300000});
+  } catch (e) { fail('Standort ist hier nicht verfügbar.'); }
+}
+
+/* Buchung: Kalender + Kostenaufstellung */
+function openBooking(id) {
+  const l = getL(id), booked = bookedSet(id), t0 = today();
+  let m = new Date(t0.getFullYear(), t0.getMonth(), 1), a = null, b = null, ins = false;
+  const s = sheet('Zeitraum wählen', `<p class="psub" style="margin:0 0 4px">${esc(l.brand)} ${esc(l.model)} · ${eur(l.price)}/Tag</p><div id="calw"></div>
+    <div class="calleg"><span><i style="background:var(--navy)"></i>Gewählt</span><span><i style="background:repeating-linear-gradient(135deg,#FBE3DE 0 3px,#fff 3px 6px);border:1px solid #F3C4BA"></i>Belegt</span><span><i style="background:#fff;border:1px solid var(--line)"></i>Frei</span></div>
+    <div class="bill" id="bill"></div>
+    <label class="ins"><input type="checkbox" id="ins"><span><b>Versicherungsvormerkung (+ 2 € pro Tag)</b><small>Beispielaufschlag. Das ist nur eine Vormerkung – dadurch entsteht <strong>kein Versicherungsschutz</strong>.</small></span></label>
+    <p class="hint">${ic('info', 16)}<span>Es wird keine Zahlung ausgeführt. Ihr rechnet bei der Übergabe untereinander ab.</span></p>`,
+    `<button class="btn g w" id="saveReq" disabled>Anfrage speichern</button>`);
+  const el = s.el;
+  const drawCal = () => {
+    const y = m.getFullYear(), mo = m.getMonth(), first = (new Date(y, mo, 1).getDay() + 6) % 7, dim = new Date(y, mo + 1, 0).getDate();
+    const end = b || a;
+    let cells = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(w => `<div class="wd">${w}</div>`).join('') + '<div></div>'.repeat(first);
+    for (let d = 1; d <= dim; d++) {
+      const ds = ymd(new Date(y, mo, d)), past = parse(ds) < t0, bk = booked.has(ds);
+      const sel = a && (ds === a || ds === end), inr = a && end && ds > a && ds < end;
+      cells += `<button data-d="${ds}" class="${bk ? 'bk' : ''} ${sel ? 'sel' : ''} ${inr ? 'mid' : ''} ${ds === ymd(t0) ? 'td' : ''}" ${past || bk ? 'disabled' : ''} aria-label="${d}. ${MON[mo]}${bk ? ', belegt' : ''}">${d}</button>`;
+    }
+    const canPrev = m > new Date(t0.getFullYear(), t0.getMonth(), 1), canNext = m < new Date(t0.getFullYear(), t0.getMonth() + 5, 1);
+    $('#calw', el).innerHTML = `<div class="calh"><button data-m="-1" ${canPrev ? '' : 'disabled'} aria-label="Voriger Monat">${ic('chevL', 20)}</button><b>${MON[mo]} ${y}</b><button data-m="1" ${canNext ? '' : 'disabled'} aria-label="Nächster Monat">${ic('chevR', 20)}</button></div><div class="cal">${cells}</div>`;
+    const days = a ? nDays(a, end) : 0;
+    $('#bill', el).innerHTML = a ? `<div class="kv"><span>Zeitraum</span><b>${fmtD(a)}${end !== a ? ' – ' + fmtD(end) : ''}</b></div>${bill(days, l.price, ins)}`
+      : `<p class="hint" style="margin:6px 0">${ic('cal', 16)}<span>Tippe auf den ersten und den letzten Miettag. Ein einzelner Tipp wählt einen Tag.</span></p>`;
+    const btn = $('#saveReq', el); btn.disabled = !a; btn.textContent = a ? `Anfrage speichern · ${eur(r2(days * l.price * 1.1 + (ins ? days * 2 : 0)))}` : 'Anfrage speichern';
+  };
+  const freeBetween = (x, y) => { for (let d = parse(x); d <= parse(y); d = addD(d, 1)) if (booked.has(ymd(d))) return false; return true; };
+  el.addEventListener('click', e => {
+    const mb = e.target.closest('[data-m]'); if (mb && !mb.disabled) { m = new Date(m.getFullYear(), m.getMonth() + +mb.dataset.m, 1); drawCal(); return; }
+    const db = e.target.closest('[data-d]'); if (!db || db.disabled) return;
+    const ds = db.dataset.d;
+    if (!a || b) { a = ds; b = null; }
+    else if (ds < a) { a = ds; }
+    else if (ds === a) { /* ein Tag */ }
+    else if (freeBetween(a, ds)) { b = ds; }
+    else { a = ds; b = null; toast('Dazwischen ist das Werkzeug belegt', 'info'); }
+    drawCal();
+  });
+  $('#ins', el).addEventListener('change', e => { ins = e.target.checked; drawCal(); });
+  $('#saveReq', s.el).addEventListener('click', () => {
+    if (!a) return;
+    const r = mkReq({listingId:id, dir:'out', start:a, end:b || a, ins});
+    S.requests.push(r); save(); s.close();
+    toast(`Anfrage an ${person(l.owner).name.split(' ')[0]} gespeichert`);
+    tab = 'requests'; ui.reqSeg = 'out'; stacks.requests = [{name:'request', id:r.id}]; render(true);
+    scheduleAuto();
+  });
+  drawCal();
+}
+
+/* Übergabe / Rückgabe erfassen */
+function openProto(id, kind) {
+  const r = S.requests.find(x => x.id === id); if (!r) return;
+  const label = kind === 'handover' ? 'Übergabe' : 'Rückgabe';
+  let cond = '', photo = null;
+  const s = sheet(label + ' erfassen', `<p class="psub" style="margin:0 0 6px">${esc(r.snap.model)} · ${kind === 'handover' ? 'Zustand bei Abholung' : 'Zustand bei Rückgabe'}</p>
+    <span class="fl">Zustand</span><div class="opts three" id="conds">${['Einwandfrei', 'Gebrauchsspuren', 'Beschädigt'].map(c => `<button class="opt" data-c="${c}">${c}</button>`).join('')}</div>
+    <p class="errm" id="cErr" hidden>Bitte wähle den Zustand.</p>
+    <span class="fl">Foto (optional)</span>
+    <div class="photo"><span id="pv"></span><label class="btn o s upl">${ic('camera', 18)}<span id="pl">Foto aufnehmen</span><input type="file" accept="image/*" capture="environment" id="pf"></label><button class="btn o s" id="prm" hidden>Entfernen</button></div>
+    <label class="fl" for="nt">Beschreibung <span id="req" hidden>(erforderlich)</span></label>
+    <textarea class="in" id="nt" maxlength="300" placeholder="z. B. Kratzer am Akku, Bohrfutter klemmt"></textarea>
+    <p class="errm" id="nErr" hidden>Bei „Beschädigt“ ist eine kurze Beschreibung erforderlich.</p>`,
+    `<button class="btn g w" id="pSave">${label} speichern</button>`);
+  const el = s.el;
+  el.addEventListener('click', e => {
+    const c = e.target.closest('[data-c]'); if (!c) return;
+    cond = c.dataset.c; $$('[data-c]', el).forEach(b => b.classList.toggle('on', b === c)); c.classList.toggle('bad', cond === 'Beschädigt');
+    $('#req', el).hidden = cond !== 'Beschädigt'; $('#cErr', el).hidden = true;
+    if (cond !== 'Beschädigt') { $('#nErr', el).hidden = true; $('#nt', el).classList.remove('err'); }
+  });
+  $('#pf', el).addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { photo = await shrink(f, 720); $('#pv', el).innerHTML = `<img src="${photo}" alt="Vorschau">`; $('#pl', el).textContent = 'Anderes Foto'; $('#prm', el).hidden = false; }
+    catch (err) { toast('Foto konnte nicht gelesen werden', 'info'); }
+  });
+  $('#prm', el).addEventListener('click', () => { photo = null; $('#pv', el).innerHTML = ''; $('#pl', el).textContent = 'Foto aufnehmen'; $('#prm', el).hidden = true; $('#pf', el).value = ''; });
+  $('#pSave', el).addEventListener('click', () => {
+    const note = $('#nt', el).value.trim();
+    if (!cond) { $('#cErr', el).hidden = false; return; }
+    if (cond === 'Beschädigt' && note.length < 3) { $('#nErr', el).hidden = false; $('#nt', el).classList.add('err'); $('#nt', el).focus(); return; }
+    r[kind] = {cond, note, photo, at:ymd(today())};
+    r.status = kind === 'handover' ? 'aktiv' : 'abgeschlossen';
+    if (!save()) { r[kind].photo = null; save(); }
+    s.close(); render(); toast(kind === 'handover' ? 'Übergabe erfasst – viel Spaß beim Werkeln!' : 'Rückgabe erfasst – Miete abgeschlossen');
+  });
+}
+function shrink(file, max) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onerror = rej;
+    fr.onload = () => { const im = new Image(); im.onerror = rej; im.onload = () => {
+      const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.72));
+    }; im.src = fr.result; };
+    fr.readAsDataURL(file);
+  });
+}
+
+/* Werkzeug einstellen */
+const norm = s => s.toLowerCase().replace(/[\s.\-\/]/g, '');
+function openNew() {
+  const f = {pick:null, manual:false, model:'', brand:'Bosch', type:'', cat:'Elektrowerkzeug', cond:'Sehr gut', price:5, desc:'', acc:'', photo:null, place:S.me.place, vis:'group'};
+  const s = sheet('Werkzeug einstellen', `<div id="nf"></div>`, `<button class="btn g w" id="nSave">${ic('check', 18)}Angebot speichern</button>`, true);
+  const el = s.el, nf = $('#nf', el);
+  const head = () => {
+    if (f.pick) return `<div class="picked"><span class="th"><img src="${f.pick.img}" alt=""></span><span class="tx"><small>Bosch ${esc(f.pick.line)}</small><b>${esc(f.pick.model)}</b><small>${esc(f.pick.type)} · ${esc(f.pick.order)}</small></span><button class="ib m" data-act2="unpick" aria-label="Anderes Modell wählen">${ic('x', 18)}</button></div>`;
+    if (f.manual) return `<label class="fl" for="mm" style="margin-top:4px">Modell *</label><input class="in" id="mm" value="${esc(f.model)}" placeholder="z. B. Stichsäge PST 18 LI" autocomplete="off">
+      <div class="row2"><div><label class="fl" for="mb">Marke</label><input class="in" id="mb" value="${esc(f.brand)}" autocomplete="off"></div><div><label class="fl" for="mc">Kategorie</label><select class="in" id="mc">${['Elektrowerkzeug', 'Garten', 'Handwerkzeug', 'Sonstiges'].map(c => `<option ${f.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div>
+      <label class="fl" for="mt">Gerätetyp</label><input class="in" id="mt" value="${esc(f.type)}" placeholder="z. B. Akku-Stichsäge" autocomplete="off">
+      <p class="errm" id="mErr" hidden>Bitte gib ein Modell ein.</p>
+      <button class="link" data-act2="toSearch">${ic('search', 16)}Doch nach Bosch-Modell suchen</button>`;
+    return `<label class="search" style="box-shadow:none;border:1.5px solid var(--line)">${ic('search', 20)}<input id="bs" placeholder="Bosch-Modell oder Bestellnummer" autocomplete="off" enterkeyhint="search"><span class="sr">Bosch-Modell suchen</span></label>
+      <div class="sugg" id="sg"></div><p class="errm" id="mErr" hidden>Wähle ein Modell oder gib es manuell ein.</p>
+      <button class="link" data-act2="manual">${ic('edit', 16)}Modell nicht dabei? Manuell eingeben</button>`;
+  };
+  const draw = () => {
+    nf.innerHTML = `${head()}
+    <span class="fl">Zustand</span><div class="opts">${['Neuwertig', 'Sehr gut', 'Gut', 'Gebrauchsspuren'].map(c => `<button class="opt ${f.cond === c ? 'on' : ''}" data-cond="${c}">${c}</button>`).join('')}</div>
+    <span class="fl">Tagespreis${f.pick ? ` <span style="color:var(--muted);font-weight:600">· Vorschlag ${eur(f.pick.price)}</span>` : ''}</span>
+    <div class="stepper"><button data-p="-0.5" aria-label="Preis senken">${ic('minus', 20)}</button><input id="pr" inputmode="decimal" value="${String(f.price).replace('.', ',')}" aria-label="Tagespreis in Euro"><span>€ /Tag</span><button data-p="0.5" aria-label="Preis erhöhen">${ic('plus', 20)}</button></div>
+    <h3 class="fl" style="margin-top:22px">Weitere Angaben</h3>
+    <details class="ex"><summary>Beschreibung<small>${f.desc ? 'ausgefüllt' : 'optional'}</small>${ic('chevD', 18)}</summary><div class="dx"><textarea class="in" id="ds" maxlength="500" placeholder="Was kann das Gerät, worauf achten?">${esc(f.desc)}</textarea></div></details>
+    <details class="ex"><summary>Zubehör<small>${f.acc ? esc(f.acc) : 'optional'}</small>${ic('chevD', 18)}</summary><div class="dx"><label class="fl" for="ac">Mit Komma trennen</label><input class="in" id="ac" value="${esc(f.acc)}" placeholder="Akku 18 V, Ladegerät, Koffer" autocomplete="off"></div></details>
+    <details class="ex"><summary>Foto<small>${f.photo ? 'eigenes Foto' : f.pick ? 'Herstellerfoto' : 'optional'}</small>${ic('chevD', 18)}</summary><div class="dx"><div class="photo">${f.photo ? `<img src="${f.photo}" alt="Eigenes Foto">` : ''}<label class="btn o s upl">${ic('camera', 18)}${f.photo ? 'Anderes Foto' : 'Foto hinzufügen'}<input type="file" accept="image/*" id="nph"></label>${f.photo ? `<button class="btn o s" data-act2="rmPhoto">Entfernen</button>` : ''}</div></div></details>
+    <details class="ex"><summary>Abholort<small>${esc(place(f.place).label)}</small>${ic('chevD', 18)}</summary><div class="dx"><label class="fl" for="pp">Stadtteil (nur ungefähr sichtbar)</label><select class="in" id="pp">${PLACES.map(p => `<option value="${p.id}" ${f.place === p.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div></details>
+    <details class="ex"><summary>Sichtbarkeit<small>${f.vis === 'group' ? 'Werkstattfreunde' : 'Nur ich'}</small>${ic('chevD', 18)}</summary><div class="dx">
+      <label class="radio"><input type="radio" name="vis" value="group" ${f.vis === 'group' ? 'checked' : ''}><span><b>Gruppe Werkstattfreunde</b><small>Alle Mitglieder sehen und mieten das Werkzeug.</small></span></label>
+      <label class="radio"><input type="radio" name="vis" value="me" ${f.vis === 'me' ? 'checked' : ''}><span><b>Nur ich</b><small>Gespeichert, aber noch nicht im Katalog.</small></span></label></div></details>`;
+    if (!f.pick && !f.manual) sugg('');
+  };
+  const sugg = q => {
+    const n = norm(q), res = BOSCH.filter(b => !n || norm(b.model).includes(n) || norm(b.order).includes(n) || norm(b.type).includes(n));
+    $('#sg', el).innerHTML = (n ? '' : '<p class="hint" style="margin:10px 12px">Beliebte Bosch-Modelle</p>') + (res.length ? res.map(b => `<button data-pick="${esc(b.model)}"><span class="th"><img src="${b.img}" alt=""></span><span><b>${esc(b.model)}</b><small>${esc(b.type)} · ${esc(b.order)}</small></span></button>`).join('')
+      : `<p class="hint" style="margin:12px">Kein Bosch-Modell gefunden. Die Modellsuche umfasst derzeit nur Bosch – nutze die manuelle Eingabe.</p>`);
+  };
+  const readInputs = () => {
+    const g = id => $('#' + id, el);
+    if (g('mm')) { f.model = g('mm').value.trim(); f.brand = g('mb').value.trim() || 'Ohne Marke'; f.cat = g('mc').value; f.type = g('mt').value.trim(); }
+    if (g('ds')) f.desc = g('ds').value.trim();
+    if (g('ac')) f.acc = g('ac').value.trim();
+    if (g('pp')) f.place = g('pp').value;
+    const v = $('input[name=vis]:checked', el); if (v) f.vis = v.value;
+    const p = parseFloat((g('pr')?.value || '').replace(',', '.')); if (!isNaN(p)) f.price = Math.max(0.5, Math.min(99, Math.round(p * 2) / 2));
+  };
+  nf.addEventListener('input', e => { if (e.target.id === 'bs') sugg(e.target.value); });
+  nf.addEventListener('change', async e => {
+    if (e.target.id === 'nph' && e.target.files[0]) { readInputs(); try { f.photo = await shrink(e.target.files[0], 900); } catch (er) { toast('Foto konnte nicht gelesen werden', 'info'); } keepOpen(draw, 'Foto'); return; }
+    if (e.target.id === 'pr') { readInputs(); $('#pr', el).value = String(f.price).replace('.', ','); }
+  });
+  const keepOpen = (fn, which) => { const open = $$('details[open] summary', el).map(x => x.firstChild.textContent); fn(); $$('details', el).forEach(d => { const t = d.querySelector('summary').firstChild.textContent; if (open.includes(t) || t === which) d.open = true; }); };
+  nf.addEventListener('click', e => {
+    const pk = e.target.closest('[data-pick]');
+    if (pk) { readInputs(); const b = BOSCH.find(x => x.model === pk.dataset.pick); Object.assign(f, {pick:b, manual:false, model:b.model, brand:'Bosch', type:b.type, cat:b.cat, price:b.price, desc:b.desc}); draw(); return; }
+    const a2 = e.target.closest('[data-act2]')?.dataset.act2;
+    if (a2 === 'unpick') { readInputs(); f.pick = null; f.desc = ''; draw(); setTimeout(() => $('#bs', el)?.focus(), 50); }
+    if (a2 === 'manual') { readInputs(); f.manual = true; f.pick = null; f.brand = f.brand || ''; draw(); setTimeout(() => $('#mm', el)?.focus(), 50); }
+    if (a2 === 'toSearch') { readInputs(); f.manual = false; draw(); }
+    if (a2 === 'rmPhoto') { readInputs(); f.photo = null; keepOpen(draw, 'Foto'); }
+    const c = e.target.closest('[data-cond]'); if (c) { f.cond = c.dataset.cond; $$('[data-cond]', el).forEach(b => b.classList.toggle('on', b === c)); }
+    const p = e.target.closest('[data-p]'); if (p) { readInputs(); f.price = Math.max(0.5, Math.min(99, f.price + +p.dataset.p)); $('#pr', el).value = String(f.price).replace('.', ','); }
+    if (e.target.closest('details.ex summary')) setTimeout(() => { readInputs(); }, 0);
+  });
+  $('#nSave', el).addEventListener('click', () => {
+    readInputs();
+    if (!f.pick && !(f.manual && f.model)) { const m = $('#mErr', el); m.hidden = false; ($('#mm', el) || $('#bs', el))?.focus(); m.scrollIntoView({block:'center', behavior:'smooth'}); return; }
+    const p = place(f.place), j = Math.random();
+    const l = {id:'own-' + Date.now().toString(36), owner:'me', brand:f.brand || 'Ohne Marke', line:f.pick?.line, model:f.model, order:f.pick?.order, type:f.type || (f.cat === 'Garten' ? 'Gartengerät' : 'Werkzeug'), cat:f.cat,
+      price:f.price, cond:f.cond, desc:f.desc, acc:f.acc.split(',').map(x => x.trim()).filter(Boolean), img:f.pick?.img || null, photo:f.photo,
+      place:f.place, lat:p.lat + (j - .5) * 0.004, lng:p.lng + (Math.random() - .5) * 0.006, vis:f.vis, booked:[], meet:'', created:Date.now()};
+    S.own.unshift(l); S.me.place = f.place;
+    if (!save()) { l.photo = null; save(); }
+    s.close();
+    stacks[tab].push({name:'listing', id:l.id}); render(true);
+    toast(f.vis === 'group' ? 'Angebot ist jetzt für Werkstattfreunde sichtbar' : 'Angebot gespeichert (nur für dich)');
+    if (f.vis === 'group') setTimeout(() => simulateIncoming(l.id), 6000);
+  });
+  draw();
+}
+function simulateIncoming(id) {
+  const l = getL(id); if (!l || l.vis !== 'group') return;
+  const b = bookedSet(id); let st = 2; while (b.has(off(st)) || b.has(off(st + 1))) st++;
+  const r = mkReq({listingId:id, dir:'in', from:'mira', start:off(st), end:off(st + 1), ins:false});
+  S.requests.push(r); save(); renderTabbar();
+  if (!top() && tab === 'requests') render();
+  toast(`Neue Anfrage von Mira für ${l.model}`, 'inbox');
+}
+/* Ausgehende Anfragen werden von Freunden nach kurzer Zeit bestätigt */
+function scheduleAuto() {
+  S.requests.filter(r => r.dir === 'out' && r.status === 'angefragt' && !r.timer).forEach(r => {
+    r.timer = true;
+    setTimeout(() => {
+      delete r.timer; const x = S.requests.find(q => q.id === r.id);
+      if (!x || x.status !== 'angefragt') return;
+      x.status = 'bestaetigt'; save();
+      const t = top(); if (t?.name === 'request' && t.id === x.id || (!t && (tab === 'requests' || tab === 'home'))) render();
+      toast(`${person(x.snap.owner).name.split(' ')[0]} hat bestätigt – Treffpunkt freigeschaltet`);
+    }, 5000);
+  });
+}
+
+/* ================= Ereignisse ================= */
+document.addEventListener('click', e => {
+  if (e.target.closest('#layer')) return;
+  const tb = e.target.closest('[data-tab]'); if (tb) { switchTab(tb.dataset.tab); return; }
+  const op = e.target.closest('[data-open]');
+  const act = e.target.closest('[data-act]');
+  if (act && (!op || op.contains(act))) return doAct(act.dataset.act, act.dataset);
+  if (op) { const [n, id] = op.dataset.open.split(':'); const t = top(); if (t && t.name === n && t.id === id) return; go(n, id); return; }
+  const c = e.target.closest('[data-cat]'); if (c) { ui.cat = c.dataset.cat; $$('#cats .chip').forEach(x => x.classList.toggle('on', x === c)); homeGrid(); return; }
+  const rc = e.target.closest('[data-rcat]'); if (rc) { S.rcat = rc.dataset.rcat; save(); $$('#rcats .chip').forEach(x => x.classList.toggle('on', x === rc)); radiusResults(); return; }
+  const sg = e.target.closest('[data-seg]'); if (sg) { ui.reqSeg = sg.dataset.seg; render(); return; }
+});
+document.addEventListener('click', e => {
+  // Klicks in Sheets, die auf Seiten verweisen (z. B. Gruppenmitglieder)
+  const op = e.target.closest('#layer [data-open]'); if (!op) return;
+  const [n, id] = op.dataset.open.split(':'); go(n, id);
+});
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('article.card')) { e.preventDefault(); e.target.click(); }
+  if (e.key === 'Escape' && stackLayers.length) stackLayers[stackLayers.length - 1].close();
+});
+document.addEventListener('input', e => { if (e.target.id === 'q') { ui.q = e.target.value; homeGrid(); } });
+
+function doAct(a, d) {
+  const r = d.id && S.requests.find(x => x.id === d.id);
+  switch (a) {
+    case 'back': return back();
+    case 'newListing': return openNew();
+    case 'group': return openGroup();
+    case 'location': return openLocation(false);
+    case 'gps': return openLocation(true);
+    case 'book': return openBooking(d.id);
+    case 'toHome': return switchTab('home');
+    case 'radPlus': S.radius = Math.min(30, S.radius + 5); save(); return render();
+    case 'confirm': return openConfirm(r);
+    case 'decline': return ask('Anfrage ablehnen?', `${person(r.from).name} bekommt eine Absage für ${r.snap.model}.`, 'Ablehnen', true, () => { r.status = 'abgelehnt'; save(); render(); toast('Anfrage abgelehnt', 'x'); });
+    case 'withdraw': return ask('Anfrage zurückziehen?', 'Der Zeitraum wird wieder freigegeben.', 'Zurückziehen', true, () => { r.status = 'storniert'; save(); render(); toast('Anfrage zurückgezogen', 'x'); });
+    case 'proto': return openProto(d.id, d.kind);
+    case 'delListing': return delListing(d.id);
+    case 'editName': return editName();
+    case 'reset': return ask('Beispieldaten wiederherstellen?', 'Deine eigenen Angebote, Anfragen und Protokolle auf diesem Gerät werden gelöscht.', 'Wiederherstellen', true, () => { S = fresh(); save(); for (const k in stacks) stacks[k] = []; tab = 'home'; ui.q = ''; ui.cat = 'Alle'; render(true); toast('Beispieldaten wiederhergestellt', 'refresh'); });
+  }
+}
+function openConfirm(r) {
+  const s = sheet('Anfrage bestätigen', `<p class="psub" style="margin:0 0 10px">${esc(person(r.from).name)} möchte <b>${esc(r.snap.model)}</b> von ${fmtD(r.start)} bis ${fmtD(r.end)} leihen.</p>
+    <label class="fl" for="mp">Genauer Treffpunkt *</label><input class="in" id="mp" value="${esc(S.me.meet)}" placeholder="z. B. Straße, Hausnummer, Hinterhof" autocomplete="off">
+    <p class="hint">${ic('lock', 16)}<span>Der Treffpunkt wird erst nach deiner Bestätigung für ${esc(person(r.from).name.split(' ')[0])} sichtbar.</span></p><p class="errm" id="mpErr" hidden>Bitte gib einen Treffpunkt an.</p>`,
+    `<button class="btn g w" id="cOk">${ic('check', 18)}Bestätigen</button>`);
+  $('#cOk', s.el).addEventListener('click', () => {
+    const v = $('#mp', s.el).value.trim();
+    if (v.length < 3) { $('#mpErr', s.el).hidden = false; $('#mp', s.el).classList.add('err'); return; }
+    S.me.meet = v; r.snap.meet = v; r.status = 'bestaetigt'; save(); s.close(); render(); toast('Anfrage bestätigt – Treffpunkt geteilt');
+  });
+}
+function delListing(id) {
+  const l = getL(id); if (!l) return;
+  if (S.requests.some(r => r.listingId === id && ['bestaetigt', 'aktiv'].includes(r.status)))
+    return ask('Gerade verliehen', `„${l.model}“ hat eine bestätigte oder laufende Miete. Löschen ist nach der Rückgabe möglich.`, 'Verstanden', false, () => {}, true);
+  ask('Angebot löschen?', `„${l.model}“ wird aus deinem Profil und dem Katalog entfernt. Offene Anfragen dazu werden abgelehnt.`, 'Löschen', true, () => {
+    S.own = S.own.filter(x => x.id !== id);
+    S.requests.forEach(r => { if (r.listingId === id && r.status === 'angefragt') r.status = 'abgelehnt'; });
+    save();
+    for (const k in stacks) stacks[k] = stacks[k].filter(v => !(v.name === 'listing' && v.id === id));
+    render(); toast('Angebot gelöscht', 'trash');
+  });
+}
+function editName() {
+  const s = sheet('Dein Name', `<label class="fl" for="nm">So sehen dich deine Freunde</label><input class="in" id="nm" value="${esc(S.me.name)}" placeholder="Vor- und Nachname" maxlength="40" autocomplete="name">`, `<button class="btn g w" id="nmOk">Speichern</button>`);
+  setTimeout(() => $('#nm', s.el).focus(), 300);
+  $('#nmOk', s.el).addEventListener('click', () => { S.me.name = $('#nm', s.el).value.trim(); save(); s.close(); render(); });
+}
+
+/* ================= Start ================= */
+S = load() || fresh();
+S.requests.forEach(r => delete r.timer);
+save();
+render(true);
+scheduleAuto();
+}
