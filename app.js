@@ -1,6 +1,6 @@
 {
 'use strict';
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.3.1';
 /* ================= Helfer ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -91,7 +91,7 @@ const colorOf = id => COLORS[[...String(id)].reduce((x, c) => x + c.charCodeAt(0
 const sinceOf = ts => { if (!ts) return ''; const d = new Date(ts); return `${MON[d.getMonth()]} ${d.getFullYear()}`; };
 
 /* Modelldatenbank für „Werkzeug einstellen“ (Suche nach Modell oder Bestellnummer), mit Zubehör-Vorschlägen */
-const BRANDS = ['Bosch', 'Makita', 'Einhell', 'Gardena', 'Kärcher'];
+const BRANDS = ['Bosch', 'Makita', 'Einhell', 'Stihl', 'Gardena', 'Kärcher'];
 const BOSCH = [
   {model:'GSB 18V-55', line:'Professional', order:'06019H5302', type:'Akku-Schlagbohrschrauber', cat:'Elektrowerkzeug', price:6, img:'img/gsb18v55.png?v=3',
    desc:'Bürstenloser Akku-Schlagbohrschrauber mit 55 Nm und zwei Gängen. Bohrt und schraubt in Holz, Metall und Mauerwerk – ideal für Dübellöcher und Möbelmontage.'},
@@ -199,6 +199,38 @@ const EINHELL = [
    desc:'Kompakter Akku-Nass-/Trockensauger mit 10-l-Behälter. Praktisch für Auto, Werkstatt und Baustelle ohne Steckdose.',
    accs:['Akku 18 V Power X-Change','Ladegerät','Filter','Fugendüse','Bürstendüse','Polsterdüse']}
 ];
+const STIHL = [
+  {model:'MS 182', order:'MS 182', type:'Benzin-Motorsäge', cat:'Garten', price:12, img:'img/sti-ms182.png?v=1',
+   desc:'Kompakte, kraftvolle Benzin-Motorsäge für Brennholz, Baumpflege und Grundstückspflege. Nur mit Schnittschutz benutzen.',
+   accs:['Ersatzkette','Kettenschutz','Sägekettenhaftöl','Kombikanister','Feilen-Set','Schnittschutzhose']},
+  {model:'MSA 70 C-B', order:'MSA 70 C-B', type:'Akku-Motorsäge', cat:'Garten', price:10, img:'img/sti-msa70.png?v=1',
+   desc:'Leise, leichte Akku-Motorsäge mit stufenlos regelbarer Drehzahl. Für Brennholz und Baumschnitt rund ums Haus.',
+   accs:['Akku AK-System','Ladegerät','Ersatzkette','Kettenschutz','Sägekettenhaftöl']},
+  {model:'GTA 40', order:'GTA 40', type:'Akku-Gehölzschneider', cat:'Garten', price:6, img:'img/sti-gta40.png?v=1',
+   desc:'Handlicher Akku-Gehölzschneider für Äste, Sträucher und Obstbäume – schneller als eine Astsäge.',
+   accs:['Akku AS-System','Ladegerät','Ersatzkette','Kettenschutz','Haftöl']},
+  {model:'HSA 50', order:'HSA 50', type:'Akku-Heckenschere', cat:'Garten', price:5, img:'img/sti-hsa50.png?v=1',
+   desc:'Akku-Heckenschere mit diamantgeschliffenen Messern für saubere Schnitte an Hecken und Sträuchern.',
+   accs:['Akku AK-System','Ladegerät','Messerschutz','Schnittgutsammler']},
+  {model:'HLA 56', order:'HLA 56', type:'Akku-Heckenschneider (Teleskop)', cat:'Garten', price:7, img:'img/sti-hla56.png?v=1',
+   desc:'Heckenschneider mit 2,1 m Gesamtlänge für hohe Hecken und Sträucher – ohne Leiter.',
+   accs:['Akku AK-System','Ladegerät','Messerschutz','Tragegurt']},
+  {model:'FSA 70 R', order:'FSA 70 R', type:'Akku-Motorsense', cat:'Garten', price:6, img:'img/sti-fsa70.png?v=1',
+   desc:'Akku-Motorsense mit Rundumgriff für Mäh- und Ausputzarbeiten an Wegen, Zäunen und Böschungen.',
+   accs:['Akku AK-System','Ladegerät','Ersatz-Mähfaden','Mähkopf','Schutzbrille']},
+  {model:'RMA 239', order:'RMA 239', type:'Akku-Rasenmäher', cat:'Garten', price:8, img:'img/sti-rma239.png?v=1',
+   desc:'Leiser Akku-Rasenmäher für kleine bis mittelgroße Rasenflächen, mit Grasfangbox.',
+   accs:['Akku AK-System','Ladegerät','Grasfangbox','Mulchkit','Ersatzmesser']},
+  {model:'BGA 60', order:'BGA 60', type:'Akku-Laubbläser', cat:'Garten', price:4, img:'img/sti-bga60.png?v=1',
+   desc:'Akku-Laubbläser mit effizientem EC-Motor und längenverstellbarem Blasrohr für Laub, Hof und Einfahrt.',
+   accs:['Akku AK-System','Ladegerät','Flachdüse','Gehörschutz']},
+  {model:'RE 110 PLUS', order:'RE 110 PLUS', type:'Hochdruckreiniger', cat:'Reinigung', price:9, img:'img/sti-re110.png?v=1',
+   desc:'Elektro-Hochdruckreiniger mit bis zu 150 bar und integrierter Schlauchtrommel für Terrasse, Auto und Fassade.',
+   accs:['Flächenreiniger','Rotordüse','Reinigungsmittel','Verlängerungsschlauch']},
+  {model:'SEA 60 L', order:'SEA 60 L', type:'Akku-Nass-/Trockensauger', cat:'Reinigung', price:6, img:'img/sti-sea60.png?v=1',
+   desc:'Akku-Nass-/Trockensauger mit hoher Saugleistung für Werkstatt, Garage, Auto und Baustelle.',
+   accs:['Akku AK-System','Ladegerät','Filter','Filtersack','Bodendüse','Fugendüse']}
+];
 const MAKITA = [
   {model:'DDF485Z', order:'DDF485Z', type:'Akku-Bohrschrauber', cat:'Elektrowerkzeug', price:5, img:'img/mak-ddf485z.png?v=1',
    desc:'Handlicher, bürstenloser 18-V-Bohrschrauber mit 2-Gang-Vollmetallgetriebe und 21 Drehmomentstufen. Für Montage, Schrauben und Bohren.',
@@ -241,7 +273,8 @@ const MODELS = BOSCH.map(b => Object.assign({brand:'Bosch', accs:ACC_BOSCH[b.typ
   .concat(GARDENA.map(g => Object.assign({brand:'Gardena', line:'', cat:'Garten'}, g)))
   .concat(KAERCHER.map(k => Object.assign({brand:'Kärcher', line:'', cat:'Reinigung'}, k)))
   .concat(EINHELL.map(e => Object.assign({brand:'Einhell', line:''}, e)))
-  .concat(MAKITA.map(m => Object.assign({brand:'Makita', line:''}, m)));
+  .concat(MAKITA.map(m => Object.assign({brand:'Makita', line:''}, m)))
+  .concat(STIHL.map(m => Object.assign({brand:'Stihl', line:''}, m)));
 const ACC_GENERIC = {Elektrowerkzeug:['Akku','Ladegerät','Koffer','Bit-Set','Bohrer-Set','Zusatzgriff'], Garten:['Akku','Ladegerät','Fangkorb','Messerschutz','Ersatzfaden'], Reinigung:['Düsen-Set','Reinigungsmittel','Filter','Verlängerungsschlauch'], Handwerkzeug:['Koffer','Ersatzteile'], Sonstiges:['Koffer','Anleitung']};
 
 
