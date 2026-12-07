@@ -1,6 +1,6 @@
 {
 'use strict';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '2.0.0';
 /* ================= Helfer ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -64,14 +64,9 @@ const PLACES = [
 ];
 const place = id => PLACES.find(p => p.id === id) || PLACES[0];
 
-const PEOPLE = {
-  jonas:{id:'jonas', name:'Jonas Weber', place:'ulm-weststadt', since:'März 2024', color:'#0E5A70', area:[48.3992, 9.9731]},
-  mira:{id:'mira', name:'Mira Schulz', place:'nu-mitte', since:'Januar 2024', color:'#1E9E55', area:[48.3934, 10.0128]},
-  ben:{id:'ben', name:'Ben Hoffmann', place:'ulm-soeflingen', since:'Mai 2024', color:'#7A4E0E', area:[48.3951, 9.9548]},
-  lea:{id:'lea', name:'Lea Krüger', place:'nu-pfuhl', since:'Februar 2025', color:'#6B3FA0', area:[48.4052, 10.0372]},
-  tom:{id:'tom', name:'Tom Becker', place:'ulm-wiblingen', since:'Juli 2024', color:'#B23A48', area:[48.3638, 9.9862]}
-};
-const MEMBER_ORDER = ['jonas','mira','ben','lea','tom'];
+const COLORS = ['#0E5A70', '#1E9E55', '#7A4E0E', '#6B3FA0', '#B23A48', '#2D6A8F', '#9C5B00', '#3F7D5C'];
+const colorOf = id => COLORS[[...String(id)].reduce((x, c) => x + c.charCodeAt(0), 0) % COLORS.length];
+const sinceOf = ts => { if (!ts) return ''; const d = new Date(ts); return `${MON[d.getMonth()]} ${d.getFullYear()}`; };
 
 /* Bosch-Modelldatenbank für „Werkzeug einstellen“ (Suche nach Modell oder Bestellnummer) */
 const BOSCH = [
@@ -91,70 +86,127 @@ const BOSCH = [
    desc:'Akku-Handkreissäge mit bürstenlosem Motor und bis zu 57 mm Schnitttiefe. Sägt Holz und Holzwerkstoffe sauber – vom Terrassenbrett bis zur Arbeitsplatte.'}
 ];
 
+/* Beispiel-Werkzeuge: werden beim Anlegen einer Gruppe auf Wunsch deinem Konto zugeordnet */
 const SEED = [
-  {id:'gsb', bosch:'GSB 18V-55', owner:'jonas', cond:'Sehr gut', acc:['1 × Akku 18 V 4,0 Ah','Schnellladegerät','Bit-Set 10-tlg.','L-BOXX'], booked:[[5,6]], meet:'Wagnerstraße 40, Hofeinfahrt – bei Weber klingeln'},
-  {id:'udrill', bosch:'UniversalDrill 18V-60', owner:'mira', cond:'Neuwertig', acc:['1 × Akku 18 V 2,0 Ah','Ladegerät','Doppelbit','Koffer'], booked:[], meet:'Augsburger Straße 15, vor dem Fahrradkeller'},
-  {id:'gbh', bosch:'GBH 2-28 F', owner:'ben', cond:'Gut', acc:['Wechselbohrfutter 13 mm','Zusatzgriff','Tiefenanschlag','SDS-plus-Bohrer 6/8/10 mm','Koffer'], booked:[[9,11]], meet:'Harthauser Straße 12, Werkstatt im Hinterhof'},
-  {id:'uimpact', bosch:'UniversalImpact 18V-60', owner:'mira', cond:'Sehr gut', acc:['1 × Akku 18 V 2,0 Ah','Ladegerät','Steinbohrer-Set'], booked:[[2,3]], meet:'Augsburger Straße 15, vor dem Fahrradkeller'},
-  {id:'uneo', bosch:'Uneo Maxx', owner:'lea', cond:'Gut', acc:['1 × Akku 18 V 2,5 Ah','Ladegerät','Schnellspannbohrfutter-Aufsatz','Koffer'], booked:[], meet:'Hauptstraße 22, Pfuhl – Eingang Gartenseite'},
-  {id:'gsr', bosch:'GSR 18V-55', owner:'ben', cond:'Sehr gut', acc:['2 × Akku 18 V 2,0 Ah','Ladegerät','Gürtelclip','L-BOXX'], booked:[[0,1]], meet:'Harthauser Straße 12, Werkstatt im Hinterhof'},
-  {id:'gks', bosch:'GKS 18V-57-2 L', owner:'jonas', cond:'Sehr gut', acc:['Kreissägeblatt Holz 165 mm','Parallelanschlag','1 × Akku 18 V 5,5 Ah','Ladegerät'], booked:[], meet:'Wagnerstraße 40, Hofeinfahrt – bei Weber klingeln'},
-  {id:'powermax', model:'PowerMax 32/18V P4A', brand:'Gardena', type:'Akku-Rasenmäher', cat:'Garten', price:8, img:'img/powermax.png?v=3', owner:'tom', cond:'Sehr gut',
-   acc:['Grasfangkorb','1 × Akku 18 V 4,0 Ah (POWER FOR ALL)','Ladegerät'], booked:[[4,4]],
-   desc:'Leichter Akku-Rasenmäher mit 32 cm Schnittbreite und zentraler Schnitthöhenverstellung. Passt für kleine Rasenflächen und lässt sich platzsparend zusammenklappen.',
-   meet:'Donautalstraße 8, Garage links'},
-  {id:'easycut', model:'EasyCut 40/18V P4A', brand:'Gardena', type:'Akku-Heckenschere', cat:'Garten', price:5, img:'img/easycut.png?v=3', owner:'lea', cond:'Neuwertig',
-   acc:['Messerschutz','1 × Akku 18 V 2,0 Ah (POWER FOR ALL)','Ladegerät'], booked:[],
-   desc:'Leichte Akku-Heckenschere mit 40 cm Messerlänge für kleine bis mittelgroße Hecken. Schneidet Zweige bis etwa 16 mm sauber und leise.',
-   meet:'Hauptstraße 22, Pfuhl – Eingang Gartenseite'}
-].map(s => {
-  const b = s.bosch && BOSCH.find(x => x.model === s.bosch);
-  const p = PEOPLE[s.owner];
-  return Object.assign({brand:'Bosch', line:b?.line, model:b?.model, order:b?.order, type:b?.type, cat:b?.cat, price:b?.price, img:b?.img, desc:b?.desc}, s,
-    {place:p.place, lat:p.area[0] + (s.id.length % 3) * 0.0011, lng:p.area[1] - (s.id.length % 2) * 0.0014, vis:'group'});
-});
-
-/* ================= Zustand ================= */
-const KEY = 'toolex.state.v1';
-let S;
-function fresh() {
-  const t = Date.now();
-  return {
-    v:1, start:{src:'manual', id:'ulm-mitte', label:'Ulm-Mitte', lat:48.3984, lng:9.9916},
-    radius:5, garden:false, rcat:'Alle', me:{name:'', place:'ulm-mitte', meet:''}, own:[],
-    requests:[
-      mkReq({listingId:'gbh', dir:'out', start:off(-2), end:off(3), ins:true, status:'aktiv', created:t - 4 * 864e5,
-        handover:{cond:'Gut', note:'', photo:null, at:off(-2)}}),
-      mkReq({listingId:'uneo', dir:'out', start:off(-1), end:off(1), ins:false, status:'aktiv', created:t - 3 * 864e5,
-        handover:{cond:'Gebrauchsspuren', note:'Leichte Kratzer am Gehäuse, schon vorher vorhanden.', photo:null, at:off(-1)}}),
-      mkReq({listingId:'gks', dir:'out', start:off(7), end:off(8), ins:false, status:'bestaetigt', created:t - 864e5})
-    ]
-  };
+  {bosch:'GSB 18V-55', cond:'Sehr gut', acc:['1 × Akku 18 V 4,0 Ah','Schnellladegerät','Bit-Set 10-tlg.','L-BOXX']},
+  {bosch:'UniversalDrill 18V-60', cond:'Neuwertig', acc:['1 × Akku 18 V 2,0 Ah','Ladegerät','Doppelbit','Koffer']},
+  {bosch:'GBH 2-28 F', cond:'Gut', acc:['Wechselbohrfutter 13 mm','Zusatzgriff','Tiefenanschlag','SDS-plus-Bohrer 6/8/10 mm','Koffer']},
+  {bosch:'UniversalImpact 18V-60', cond:'Sehr gut', acc:['1 × Akku 18 V 2,0 Ah','Ladegerät','Steinbohrer-Set']},
+  {bosch:'Uneo Maxx', cond:'Gut', acc:['1 × Akku 18 V 2,5 Ah','Ladegerät','Schnellspannbohrfutter-Aufsatz','Koffer']},
+  {bosch:'GSR 18V-55', cond:'Sehr gut', acc:['2 × Akku 18 V 2,0 Ah','Ladegerät','Gürtelclip','L-BOXX']},
+  {bosch:'GKS 18V-57-2 L', cond:'Sehr gut', acc:['Kreissägeblatt Holz 165 mm','Parallelanschlag','1 × Akku 18 V 5,5 Ah','Ladegerät']},
+  {model:'PowerMax 32/18V P4A', brand:'Gardena', type:'Akku-Rasenmäher', cat:'Garten', price:8, img:'img/powermax.png?v=3', cond:'Sehr gut',
+   acc:['Grasfangkorb','1 × Akku 18 V 4,0 Ah (POWER FOR ALL)','Ladegerät'],
+   desc:'Leichter Akku-Rasenmäher mit 32 cm Schnittbreite und zentraler Schnitthöhenverstellung. Passt für kleine Rasenflächen und lässt sich platzsparend zusammenklappen.'},
+  {model:'EasyCut 40/18V P4A', brand:'Gardena', type:'Akku-Heckenschere', cat:'Garten', price:5, img:'img/easycut.png?v=3', cond:'Neuwertig',
+   acc:['Messerschutz','1 × Akku 18 V 2,0 Ah (POWER FOR ALL)','Ladegerät'],
+   desc:'Leichte Akku-Heckenschere mit 40 cm Messerlänge für kleine bis mittelgroße Hecken. Schneidet Zweige bis etwa 16 mm sauber und leise.'}
+];
+function seedRows(gid) {
+  const pl = place(D.profile?.place);
+  return SEED.map(s => {
+    const b = s.bosch && BOSCH.find(x => x.model === s.bosch);
+    return {group_id:gid, owner:D.uid, brand:s.brand || 'Bosch', line:b?.line || null, model:b?.model || s.model, order_no:b?.order || null,
+      type:b?.type || s.type, cat:b?.cat || s.cat, price:b?.price || s.price, cond:s.cond, descr:b?.desc || s.desc, acc:s.acc, img:b?.img || s.img,
+      place:pl.id, lat:pl.lat + (Math.random() - .5) * 0.004, lng:pl.lng + (Math.random() - .5) * 0.006, vis:'group'};
+  });
 }
-function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) {}
-  return null;
+
+/* ================= Lokale Einstellungen (nur auf diesem Gerät) ================= */
+const KEY = 'toolex.prefs.v2', GKEY = 'toolex.group';
+let S;
+function loadPrefs() {
+  const d = {start:{src:'manual', id:'ulm-mitte', label:'Ulm-Mitte', lat:48.3984, lng:9.9916}, radius:5, rcat:'Alle', meet:''};
+  try {
+    const p = JSON.parse(localStorage.getItem(KEY));
+    if (p) return Object.assign(d, p);
+    const old = JSON.parse(localStorage.getItem('toolex.state.v1'));   // Übernahme aus Version 1
+    if (old) return Object.assign(d, {start:old.start || d.start, radius:old.radius || 5, rcat:old.rcat || 'Alle', meet:old.me?.meet || ''});
+  } catch (e) {}
+  return d;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
-  catch (e) { toast('Speicher voll – Foto bitte kleiner wählen', 'info'); return false; }
+  try { localStorage.setItem(KEY, JSON.stringify({start:S.start, radius:S.radius, rcat:S.rcat, meet:S.meet})); } catch (e) {}
+  return true;
 }
 
-const listings = () => SEED.concat(S.own);
-const visible = () => listings().filter(l => l.owner !== 'me' || l.vis === 'group');
-const getL = id => listings().find(l => l.id === id);
-const person = id => id === 'me' ? {id:'me', name:S.me.name || 'Du', place:S.me.place, color:'#071F2C', since:'Dezember 2026'} : PEOPLE[id];
-const initials = n => n === 'Du' ? 'DU' : n.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+/* ================= Server (Supabase) ================= */
+const CFG = window.TOOLEX || {};
+const sb = CFG.url && CFG.key && window.supabase ? window.supabase.createClient(CFG.url, CFG.key, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:'implicit', storageKey:'toolex.auth'}}) : null;
+const D = {ready:false, err:null, uid:null, email:'', profile:null, groups:[], gid:null, members:[], profiles:{}, listings:[], mine:[], requests:[], busy:[]};
+const auth = {step:'email', email:''};
+const q = async p => { const {data, error} = await p; if (error) throw error; return data; };
+const grp = () => D.groups.find(g => g.id === D.gid);
+const membersOf = gid => D.members.filter(m => m.group_id === gid);
+
+const mapL = x => ({id:x.id, gid:x.group_id, ownerId:x.owner, owner:x.owner === D.uid ? 'me' : x.owner, brand:x.brand, line:x.line, model:x.model, order:x.order_no,
+  type:x.type, cat:x.cat, price:+x.price, cond:x.cond, desc:x.descr, acc:x.acc || [], img:x.img, photo:x.photo, place:x.place, lat:x.lat, lng:x.lng, vis:x.vis, created:Date.parse(x.created_at)});
+const mapR = x => {
+  const out = x.renter === D.uid;
+  return {id:x.id, gid:x.group_id, listingId:x.listing_id, dir:out ? 'out' : 'in', from:out ? 'me' : x.renter, start:x.start_date, end:x.end_date,
+    days:x.days, rent:+x.rent, fee:+x.fee, insAmt:+x.ins_amt, total:+x.total, status:x.status, handover:x.handover, ret:x.ret, created:Date.parse(x.created_at),
+    snap:Object.assign({}, x.snap || {}, {owner:x.owner === D.uid ? 'me' : x.owner, price:+x.price, meet:x.meet || ''})};
+};
+
+async function reload() {
+  const [groups, members, profiles, mine, bookings] = await Promise.all([
+    q(sb.from('groups').select('*').order('created_at')),
+    q(sb.from('group_members').select('*').order('joined_at')),
+    q(sb.from('profiles').select('*')),
+    q(sb.from('listings').select('*').eq('owner', D.uid).order('created_at', {ascending:false})),
+    q(sb.from('bookings').select('*').order('created_at', {ascending:false}))
+  ]);
+  D.groups = groups; D.members = members;
+  D.profiles = Object.fromEntries(profiles.map(p => [p.id, p]));
+  if (D.profiles[D.uid]) D.profile = D.profiles[D.uid];
+  let gid = localStorage.getItem(GKEY);
+  if (!groups.some(g => g.id === gid)) gid = groups[0]?.id || null;
+  D.gid = gid; if (gid) localStorage.setItem(GKEY, gid);
+  D.mine = mine.map(mapL); D.requests = bookings.map(mapR);
+  if (gid) {
+    const [ls, busy] = await Promise.all([
+      q(sb.from('listings').select('*').eq('group_id', gid).order('created_at', {ascending:false})),
+      q(sb.rpc('group_busy', {gid}))
+    ]);
+    D.listings = ls.map(mapL); D.busy = busy;
+  } else { D.listings = []; D.busy = []; }
+}
+async function ensureProfile() {
+  let p = await q(sb.from('profiles').select('*').eq('id', D.uid).maybeSingle());
+  if (!p) p = await q(sb.from('profiles').insert({id:D.uid}).select().single());
+  D.profile = p;
+}
+function errText(e) {
+  const m = String(e?.message || e || '').toLowerCase();
+  if (e?.code === '23P01') return 'Der Zeitraum ist inzwischen belegt';
+  if (m.includes('rate limit') || m.includes('security purposes')) return 'Zu viele Versuche – bitte in ein paar Minuten erneut';
+  if (m.includes('expired') || m.includes('invalid') && m.includes('token')) return 'Code ist falsch oder abgelaufen';
+  if (m.includes('invalid code')) return 'Einladungscode nicht gefunden';
+  if (m.includes('fetch') || m.includes('network')) return 'Keine Verbindung – bitte erneut versuchen';
+  return 'Das hat nicht geklappt – bitte erneut versuchen';
+}
+/* Führt eine Server-Aktion aus, sperrt dabei den Button und zeigt Fehler an */
+async function run(btn, fn) {
+  if (btn?.disabled) return;
+  const html = btn?.innerHTML;
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; }
+  try { return await fn(); }
+  catch (e) { console.error(e); toast(errText(e), 'info'); }
+  finally { if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = html; } }
+}
+
+const listings = () => D.listings;
+const visible = () => D.listings.filter(l => l.owner !== 'me' || l.vis === 'group');
+const getL = id => D.listings.find(l => l.id === id) || D.mine.find(l => l.id === id);
+function person(id) {
+  if (id === 'me' || id === D.uid) return {id:'me', name:D.profile?.name || 'Du', place:D.profile?.place || 'ulm-mitte', color:'#071F2C', since:sinceOf(D.profile?.created_at)};
+  const p = D.profiles[id];
+  return {id, name:p?.name || 'Mitglied', place:p?.place || 'ulm-mitte', color:colorOf(id), since:sinceOf(p?.created_at)};
+}
+const initials = n => n === 'Du' ? 'DU' : n.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 const shortName = n => { const p = n.split(/\s+/); return p.length > 1 ? `${p[0]} ${p[1][0]}.` : n; };
+const firstName = n => n.split(/\s+/)[0];
 const avatar = (p, cls = '') => `<span class="av ${cls}" style="background:${p.color}">${esc(initials(p.name))}</span>`;
-
-function mkReq(o) {
-  const l = (S && getL(o.listingId)) || SEED.find(x => x.id === o.listingId);
-  const days = nDays(o.start, o.end), rent = r2(days * l.price), fee = r2(rent * 0.1), insAmt = o.ins ? days * 2 : 0;
-  return Object.assign({id:'r' + Math.random().toString(36).slice(2, 9), from:'me', status:'angefragt', created:Date.now(),
-    snap:{model:l.model, brand:l.brand, img:l.img || null, photo:l.photo || null, owner:l.owner, price:l.price, meet:l.meet || ''},
-    days, rent, fee, insAmt, total:r2(rent + fee + insAmt), handover:null, ret:null}, o);
-}
 
 /* Distanz – Luftlinie vom Ausgangspunkt zum Abholgebiet */
 function km(a, b) {
@@ -169,11 +221,9 @@ const fmtKm = d => d < 1 ? `ca. ${Math.max(100, Math.round(d * 10) * 100)} m` : 
 /* Verfügbarkeit */
 const ACTIVE = ['angefragt', 'bestaetigt', 'aktiv'];
 function bookedSet(id) {
-  const set = new Set(), l = getL(id);
-  (l?.booked || []).forEach(([a, b]) => { for (let i = a; i <= b; i++) set.add(off(i)); });
-  S.requests.filter(r => r.listingId === id && ACTIVE.includes(r.status)).forEach(r => {
-    for (let d = parse(r.start); d <= parse(r.end); d = addD(d, 1)) set.add(ymd(d));
-  });
+  const set = new Set(), add = (a, b) => { for (let d = parse(a); d <= parse(b); d = addD(d, 1)) set.add(ymd(d)); };
+  D.busy.filter(b => b.listing_id === id).forEach(b => add(b.start_date, b.end_date));
+  D.requests.filter(r => r.listingId === id && ACTIVE.includes(r.status)).forEach(r => add(r.start, r.end));
   return set;
 }
 function nextFree(id) {
@@ -207,6 +257,10 @@ function render(scrollTop) {
   let html = '';
   $('#bookbar').hidden = true;
   v.classList.remove('has-bar');
+  dirty = false;
+  const gate = gateView();
+  v.classList.toggle('gate', !!gate); $('#tabbar').hidden = !!gate;
+  if (gate) { v.innerHTML = gate; if (scrollTop) window.scrollTo(0, 0); setTimeout(() => $('#view [autofocus]')?.focus(), 60); return; }
   if (t) html = t.name === 'listing' ? viewListing(t.id) : t.name === 'profile' ? viewProfile(t.id) : t.name === 'request' ? viewRequest(t.id) : '';
   else html = tab === 'home' ? viewHome() : tab === 'radius' ? viewRadius() : tab === 'requests' ? viewRequests() : viewMe();
   v.innerHTML = html;
@@ -217,7 +271,7 @@ function render(scrollTop) {
   if (scrollTop) window.scrollTo(0, 0);
 }
 function renderTabbar() {
-  const inc = S.requests.filter(r => r.dir === 'in' && r.status === 'angefragt').length;
+  const inc = D.requests.filter(r => r.dir === 'in' && r.status === 'angefragt').length;
   const b = (id, icon, label, badge) => `<button class="tab ${tab === id ? 'on' : ''}" data-tab="${id}" aria-label="${label}" ${tab === id ? 'aria-current="page"' : ''}>${ic(icon, 22)}<span>${label}</span>${badge ? `<span class="bd">${badge}</span>` : ''}</button>`;
   $('#tabbar').innerHTML = b('home', 'users', 'Gruppen') + b('radius', 'radar', 'Umkreis')
     + `<button class="fab" data-act="newListing" aria-label="Werkzeug einstellen">${MARK(false)}</button>`
@@ -244,20 +298,20 @@ const STATUS = {angefragt:'Angefragt', bestaetigt:'Bestätigt', aktiv:'Läuft', 
 
 /* ================= Startseite (Gruppen) ================= */
 function viewHome() {
-  const rents = S.requests.filter(r => r.status === 'aktiv' || (r.status === 'bestaetigt')).sort((a, b) => a.end.localeCompare(b.end));
-  const feat = getL('gks');
+  const rents = D.requests.filter(r => r.status === 'aktiv' || (r.status === 'bestaetigt')).sort((a, b) => a.end.localeCompare(b.end));
+  const feat = visible().filter(l => l.owner !== 'me' && (l.img || l.photo)).sort((a, b) => b.created - a.created)[0];
   return `<div class="top">
-    <button class="pill" data-act="group">${'<span class="gi">' + ic('users', 18) + '</span>'}Werkstattfreunde ${ic('chevD', 16)}</button>
+    <button class="pill" data-act="group"><span class="gi">${ic('users', 18)}</span><span class="gn">${esc(grp()?.name || 'Gruppe')}</span>${ic('chevD', 16)}</button>
     <button class="loc" data-act="location" aria-label="Ausgangspunkt ändern">${ic(S.start.src === 'gps' ? 'gps' : 'pin', 16)}<span>${esc(S.start.label)}</span></button>
   </div>
   <h1 class="hero-t">Leihen.<br><em>Loslegen.</em></h1>
   <label class="search">${ic('search', 20)}<input id="q" type="search" placeholder="Werkzeug oder Modell suchen" value="${esc(ui.q)}" autocomplete="off" enterkeyhint="search"><span class="sr">Suche</span></label>
   <div class="chips" id="cats">${['Alle', 'Elektrowerkzeug', 'Garten'].map(c => `<button class="chip ${ui.cat === c ? 'on' : ''}" data-cat="${c}">${c === 'Garten' ? ic('leaf', 16) : c === 'Elektrowerkzeug' ? ic('bolt', 16) : ''}${c}</button>`).join('')}</div>
   <div id="homeTop" ${ui.q ? 'hidden' : ''}>
-    <button class="feat" data-open="listing:gks">
-      <div class="ft"><span class="tag">${ic('spark', 14)}Highlight der Woche</span><h3>Mach den ersten Schnitt.</h3><p>${esc(feat.brand)} ${esc(feat.model)} · ${eur(feat.price)}/Tag</p><span class="go">Ansehen ${ic('chevR', 16, 2.4)}</span></div>
-      <div class="fi"><img src="${feat.img}" alt="${esc(feat.model)}"></div>
-    </button>
+    ${feat ? `<button class="feat" data-open="listing:${esc(feat.id)}">
+      <div class="ft"><span class="tag">${ic('spark', 14)}Neu in der Gruppe</span><h3>${esc(feat.model)}</h3><p>${esc(feat.brand)} · ${eur(feat.price)}/Tag · von ${esc(firstName(person(feat.owner).name))}</p><span class="go">Ansehen ${ic('chevR', 16, 2.4)}</span></div>
+      <div class="fi"><img src="${esc(feat.photo || feat.img)}" alt="${esc(feat.model)}"></div>
+    </button>` : `<div class="empty"><b>Noch keine Angebote von anderen</b>Lade Freunde in „${esc(grp()?.name || 'deine Gruppe')}“ ein – tippe oben auf den Gruppennamen.<br><button class="btn n s" style="margin-top:12px" data-act="group">${ic('users', 18)}Freunde einladen</button></div>`}
     <h2 class="h2">Laufende Mieten <small>${rents.length ? plural(rents.length, 'Miete', 'Mieten') : ''}</small></h2>
     ${rents.length ? `<div class="rents">${rents.map(r => {
       const left = Math.round((parse(r.end) - today()) / 864e5);
@@ -376,24 +430,25 @@ function mountListing(id) {
   const l = getL(id); if (!l) return;
   const bb = $('#bookbar'), mine = l.owner === 'me';
   bb.innerHTML = mine
-    ? `<div class="bp"><b>${eur(l.price)}</b><span> /Tag</span><small>${l.vis === 'group' ? 'Sichtbar für Werkstattfreunde' : 'Nur für dich sichtbar'}</small></div><button class="btn r" data-act="delListing" data-id="${esc(l.id)}">${ic('trash', 18)}Löschen</button>`
+    ? `<div class="bp"><b>${eur(l.price)}</b><span> /Tag</span><small>${l.vis === 'group' ? 'Sichtbar für ' + esc(D.groups.find(g => g.id === l.gid)?.name || 'die Gruppe') : 'Nur für dich sichtbar'}</small></div><button class="btn r" data-act="delListing" data-id="${esc(l.id)}">${ic('trash', 18)}Löschen</button>`
     : `<div class="bp"><b>${eur(l.price)}</b><span> /Tag</span><small>+ 10 % Gebühr</small></div><button class="btn g" data-act="book" data-id="${esc(l.id)}">${ic('cal', 18)}Zeitraum wählen</button>`;
   bb.hidden = false; $('#view').classList.add('has-bar');
 }
 
 /* ================= Profil ================= */
 function viewProfile(pid) {
-  const p = person(pid), items = (pid === 'me' ? S.own : visible().filter(l => l.owner === pid));
+  const p = person(pid), items = (pid === 'me' ? D.mine : visible().filter(l => l.owner === pid));
+  const shared = D.requests.filter(r => pid === 'me' ? r.status === 'abgeschlossen' : (r.snap.owner === pid || r.from === pid)).length;
   return `<div class="dbar" style="margin-bottom:16px"><button class="rb" data-act="back" aria-label="Zurück">${ic('back', 20)}</button></div>
-  <div class="prof">${avatar(p, 'l')}<span><b>${esc(pid === 'me' ? (S.me.name || 'Dein Profil') : p.name)}</b><small>${esc(place(p.place).label)} · dabei seit ${esc(p.since)}</small></span></div>
-  <div class="stats"><div><b>${items.length}</b><small>Angebote</small></div><div><b>${pid === 'me' ? S.requests.filter(r => r.dir === 'in' && r.status === 'abgeschlossen').length : (items.length * 3 + 2)}</b><small>Verleihungen</small></div><div><b>${fmtKm(km(S.start, {lat:place(p.place).lat, lng:place(p.place).lng})).replace('ca. ', '')}</b><small>entfernt</small></div></div>
-  <h2 class="h2">Angebote von ${esc(pid === 'me' ? 'dir' : p.name.split(' ')[0])}</h2>
+  <div class="prof">${avatar(p, 'l')}<span><b>${esc(p.name)}</b><small>${esc(place(p.place).label)}${p.since ? ' · dabei seit ' + esc(p.since) : ''}</small></span></div>
+  <div class="stats"><div><b>${items.length}</b><small>Angebote</small></div><div><b>${shared}</b><small>${pid === 'me' ? 'Abgeschlossen' : 'Mieten mit dir'}</small></div><div><b>${fmtKm(km(S.start, {lat:place(p.place).lat, lng:place(p.place).lng})).replace('ca. ', '')}</b><small>entfernt</small></div></div>
+  <h2 class="h2">Angebote von ${esc(pid === 'me' ? 'dir' : firstName(p.name))}</h2>
   ${items.length ? `<div class="grid">${items.map(card).join('')}</div>` : '<div class="empty"><b>Noch keine Angebote</b></div>'}`;
 }
 
 /* ================= Anfragen ================= */
 function viewRequests() {
-  const out = S.requests.filter(r => r.dir === 'out'), inc = S.requests.filter(r => r.dir === 'in');
+  const out = D.requests.filter(r => r.dir === 'out'), inc = D.requests.filter(r => r.dir === 'in');
   const openIn = inc.filter(r => r.status === 'angefragt').length;
   const list = (ui.reqSeg === 'out' ? out : inc).slice().sort((a, b) => order(a) - order(b) || b.created - a.created);
   return `<h1 class="ptitle">Anfragen</h1><p class="psub">Deine Mieten und Anfragen an deine Werkzeuge.</p>
@@ -407,7 +462,7 @@ function reqCard(r) {
     <span class="rr"><span class="st ${r.status}">${STATUS[r.status]}</span><b style="font-size:15px">${eur(r.dir === 'out' ? r.total : r.rent)}</b></span></span></button>`;
 }
 function viewRequest(id) {
-  const r = S.requests.find(x => x.id === id);
+  const r = D.requests.find(x => x.id === id);
   if (!r) return `<div class="dbar"><button class="rb" data-act="back" aria-label="Zurück">${ic('back', 20)}</button></div>`;
   const out = r.dir === 'out', p = person(out ? r.snap.owner : r.from);
   const stepIdx = {angefragt:0, bestaetigt:1, aktiv:2, abgeschlossen:3}[r.status] ?? -1;
@@ -425,7 +480,7 @@ function viewRequest(id) {
   <div class="box"><h3>${ic('cal', 18)}Zeitraum</h3><div class="kv"><span>Abholung</span><b>${fmtD(r.start)}</b></div><div class="kv"><span>Rückgabe</span><b>${fmtD(r.end)}</b></div><div class="kv"><span>Dauer</span><b>${plural(r.days, 'Tag', 'Tage')}</b></div></div>
   <div class="box"><h3>Kosten</h3>${bill(r.days, r.snap.price, r.insAmt > 0, !out)}</div>
   <div class="box"><h3>${ic('pin', 18)}Treffpunkt</h3>${confirmed
-    ? `<div class="meet open">${ic('pin', 22)}<span><b>${esc(r.snap.meet || 'Wird noch abgestimmt')}</b>${esc(place(out ? getL(r.listingId)?.place || p.place : S.me.place).label)}</span></div>`
+    ? `<div class="meet open">${ic('pin', 22)}<span><b>${esc(r.snap.meet || 'Wird noch abgestimmt')}</b>${esc(place(out ? getL(r.listingId)?.place || p.place : getL(r.listingId)?.place || person('me').place).label)}</span></div>`
     : `<div class="meet lock">${ic('lock', 22)}<span><b>Wird nach Bestätigung angezeigt</b>${r.status !== 'angefragt' ? 'Diese Anfrage ist nicht aktiv.' : out ? 'Bis dahin siehst du nur das ungefähre Abholgebiet.' : 'Du legst ihn beim Bestätigen fest.'}</span></div>`}</div>
   ${r.handover || r.ret ? `<div class="box"><h3>${ic('camera', 18)}Protokoll</h3>${proto('Übergabe', r.handover)}${proto('Rückgabe', r.ret)}</div>` : ''}
   <div class="actions">${acts}</div>`;
@@ -441,19 +496,20 @@ function bill(days, price, ins, lender) {
 
 /* ================= Meine ================= */
 function viewMe() {
-  const me = person('me');
-  const lent = S.requests.filter(r => r.dir === 'out').length;
+  const me = person('me'), multi = D.groups.length > 1;
+  const lent = D.requests.filter(r => r.dir === 'out').length;
+  const gname = gid => D.groups.find(g => g.id === gid)?.name || '';
   return `<h1 class="ptitle">Meine</h1><p class="psub">Profil, eigene Angebote und Einstellungen.</p>
-  <div class="prof">${avatar(me, 'l')}<span><b>${esc(S.me.name || 'Dein Profil')}</b><small>Werkstattfreunde · ${esc(place(S.me.place).short)}</small></span><button class="btn o s" data-act="editName" style="background:transparent;color:#fff;border-color:#2E5263">${ic('edit', 16)}${S.me.name ? 'Ändern' : 'Name'}</button></div>
-  <div class="stats"><div><b>${S.own.length}</b><small>Angebote</small></div><div><b>${lent}</b><small>Ausgeliehen</small></div><div><b>${S.requests.filter(r => r.dir === 'in').length}</b><small>Anfragen</small></div></div>
-  <h2 class="h2">Meine Angebote <small>${S.own.length ? plural(S.own.length, 'Angebot', 'Angebote') : ''}</small></h2>
-  ${S.own.length ? S.own.map(l => `<div class="li"><span class="th">${photoBox(l)}</span><button class="tx" data-open="listing:${esc(l.id)}"><b>${esc(l.model)}</b><small>${eur(l.price)}/Tag · ${l.vis === 'group' ? 'sichtbar' : 'nur für dich'} · ${esc(l.cond)}</small></button><button class="ib m" data-open="listing:${esc(l.id)}" aria-label="${esc(l.model)} öffnen">${ic('chevR', 20)}</button><button class="ib r" data-act="delListing" data-id="${esc(l.id)}" aria-label="${esc(l.model)} löschen">${ic('trash', 20)}</button></div>`).join('')
+  <div class="prof">${avatar(me, 'l')}<span><b>${esc(me.name)}</b><small>${esc(place(me.place).short)} · ${plural(D.groups.length, 'Gruppe', 'Gruppen')}</small></span><button class="btn o s" data-act="editName" style="background:transparent;color:#fff;border-color:#2E5263">${ic('edit', 16)}Ändern</button></div>
+  <div class="stats"><div><b>${D.mine.length}</b><small>Angebote</small></div><div><b>${lent}</b><small>Ausgeliehen</small></div><div><b>${D.requests.filter(r => r.dir === 'in').length}</b><small>Anfragen</small></div></div>
+  <h2 class="h2">Meine Angebote <small>${D.mine.length ? plural(D.mine.length, 'Angebot', 'Angebote') : ''}</small></h2>
+  ${D.mine.length ? D.mine.map(l => `<div class="li"><span class="th">${photoBox(l)}</span><button class="tx" data-open="listing:${esc(l.id)}"><b>${esc(l.model)}</b><small>${eur(l.price)}/Tag · ${l.vis === 'group' ? (multi ? esc(gname(l.gid)) : 'sichtbar') : 'nur für dich'} · ${esc(l.cond)}</small></button><button class="ib m" data-open="listing:${esc(l.id)}" aria-label="${esc(l.model)} öffnen">${ic('chevR', 20)}</button><button class="ib r" data-act="delListing" data-id="${esc(l.id)}" aria-label="${esc(l.model)} löschen">${ic('trash', 20)}</button></div>`).join('')
     : `<div class="empty"><b>Du verleihst noch nichts</b>Tipp auf den grünen Button und stell dein erstes Werkzeug ein.<br><button class="btn g s" style="margin-top:12px" data-act="newListing">${ic('plus', 18)}Werkzeug einstellen</button></div>`}
   <h2 class="h2">Einstellungen</h2>
+  <button class="setrow" data-act="group">${ic('users', 22)}<span class="tx"><b>Gruppen</b><small>${esc(D.groups.map(g => g.name).join(', '))} – wechseln, einladen, beitreten</small></span>${ic('chevR', 18)}</button>
   <button class="setrow" data-act="location">${ic(S.start.src === 'gps' ? 'gps' : 'pin', 22)}<span class="tx"><b>Ausgangspunkt</b><small>${esc(S.start.label)} – für Entfernungen und Umkreissuche</small></span>${ic('chevR', 18)}</button>
-  <button class="setrow" data-act="group">${ic('users', 22)}<span class="tx"><b>Gruppe Werkstattfreunde</b><small>6 Mitglieder</small></span>${ic('chevR', 18)}</button>
-  <button class="setrow" data-act="reset">${ic('refresh', 22)}<span class="tx"><b>Beispieldaten wiederherstellen</b><small>Eigene Angebote und Anfragen auf diesem Gerät löschen</small></span>${ic('chevR', 18)}</button>
-  <div class="foot">${WORDMARK}<span>Daten bleiben auf diesem Gerät gespeichert</span><span>Version ${APP_VERSION}</span><button class="link" data-act="checkUpdate">${ic('refresh', 16)}Nach Update suchen</button></div>`;
+  <button class="setrow" data-act="logout">${ic('lock', 22)}<span class="tx"><b>Abmelden</b><small>Angemeldet als ${esc(D.email)}</small></span>${ic('chevR', 18)}</button>
+  <div class="foot">${WORDMARK}<span>Daten werden mit deiner Gruppe synchronisiert</span><span>Version ${APP_VERSION}</span><button class="link" data-act="checkUpdate">${ic('refresh', 16)}Nach Update suchen</button></div>`;
 }
 
 /* ================= Overlays ================= */
@@ -464,7 +520,7 @@ function sheet(title, body, foot = '', full = false) {
   sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.setAttribute('aria-label', title);
   sh.innerHTML = `<div class="sh-h"><h2>${esc(title)}</h2><button class="x" data-close aria-label="Schließen">${ic('x', 20)}</button></div><div class="sh-b">${body}</div>${foot ? `<div class="sh-f">${foot}</div>` : ''}`;
   $('#layer').append(ov, sh);
-  const close = () => { ov.classList.remove('show'); sh.classList.remove('show'); setTimeout(() => { ov.remove(); sh.remove(); }, 280); stackLayers = stackLayers.filter(x => x !== api); document.body.style.overflow = stackLayers.length ? 'hidden' : ''; };
+  const close = () => { ov.classList.remove('show'); sh.classList.remove('show'); setTimeout(() => { ov.remove(); sh.remove(); }, 280); stackLayers = stackLayers.filter(x => x !== api); document.body.style.overflow = stackLayers.length ? 'hidden' : ''; if (dirty && !stackLayers.length) setTimeout(() => { if (dirty && !stackLayers.length) render(); }, 300); };
   const api = {el:sh, close};
   ov.addEventListener('click', close);
   sh.addEventListener('click', e => { if (e.target.closest('[data-close]')) close(); });
@@ -490,12 +546,97 @@ function toast(msg, icon = 'check') {
   t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200);
 }
 
-/* Gruppe */
+/* Gruppen: wechseln, einladen, neu anlegen, beitreten, verlassen */
+const inviteLink = g => `${location.origin}${location.pathname}?join=${g.invite_code}`;
 function openGroup() {
-  const s = sheet('Werkstattfreunde', `<p class="psub" style="margin:0 0 12px">6 Mitglieder · Werkzeug teilen in Ulm und Neu-Ulm</p>
-    ${MEMBER_ORDER.map(id => { const p = PEOPLE[id], n = visible().filter(l => l.owner === id).length; return `<button class="setrow" data-open="profile:${id}">${avatar(p, 'm')}<span class="tx"><b>${esc(p.name)}</b><small>${esc(place(p.place).label)} · ${plural(n, 'Angebot', 'Angebote')}</small></span>${ic('chevR', 18)}</button>`; }).join('')}
-    <div class="setrow">${avatar(person('me'), 'm')}<span class="tx"><b>${esc(S.me.name || 'Du')}</b><small>${esc(place(S.me.place).label)} · ${plural(S.own.length, 'Angebot', 'Angebote')}</small></span></div>`);
-  s.el.addEventListener('click', e => { if (e.target.closest('[data-open]')) s.close(); });
+  const g = grp(); if (!g) return;
+  const mem = membersOf(g.id).map(m => m.user_id);
+  const others = mem.filter(id => id !== D.uid);
+  const s = sheet('Gruppen', `
+    ${D.groups.length > 1 ? `<span class="fl" style="margin-top:0">Deine Gruppen</span><div class="gsw">${D.groups.map(x => `<button data-g="${x.id}" class="${x.id === g.id ? 'on' : ''}"><span class="gi">${ic('users', 18)}</span><span class="tx"><b>${esc(x.name)}</b><small>${plural(membersOf(x.id).length, 'Mitglied', 'Mitglieder')}</small></span>${x.id === g.id ? ic('check', 20) : ''}</button>`).join('')}</div>` : ''}
+    <div class="invite"><small>Freunde zu „${esc(g.name)}“ einladen</small><b class="code">${esc(g.invite_code)}</b>
+      <div class="row2"><button class="btn g s" data-gact="share">${ic('users', 18)}Link teilen</button><button class="btn o s" data-gact="copy">Code kopieren</button></div></div>
+    <span class="fl">Mitglieder (${mem.length})</span>
+    ${others.map(id => { const p = person(id), n = visible().filter(l => l.owner === id).length; return `<button class="setrow" data-open="profile:${id}">${avatar(p, 'm')}<span class="tx"><b>${esc(p.name)}</b><small>${esc(place(p.place).label)} · ${plural(n, 'Angebot', 'Angebote')}</small></span>${ic('chevR', 18)}</button>`; }).join('')}
+    <div class="setrow">${avatar(person('me'), 'm')}<span class="tx"><b>${esc(person('me').name)} (du)</b><small>${esc(place(person('me').place).label)} · ${plural(D.listings.filter(l => l.owner === 'me').length, 'Angebot', 'Angebote')}</small></span></div>
+    ${others.length ? '' : '<p class="hint">' + ic('info', 16) + '<span>Noch allein hier – teile den Link, dann sehen deine Freunde deine Werkzeuge und du ihre.</span></p>'}
+    <div class="row2" style="margin-top:16px"><button class="btn o s" data-gact="new">${ic('plus', 18)}Neue Gruppe</button><button class="btn o s" data-gact="join">${ic('inbox', 18)}Per Code beitreten</button></div>
+    <button class="link danger" data-gact="leave">Gruppe „${esc(g.name)}“ verlassen</button>`);
+  s.el.addEventListener('click', async e => {
+    if (e.target.closest('[data-open]')) return s.close();
+    const sw = e.target.closest('[data-g]');
+    if (sw) { s.close(); if (sw.dataset.g !== D.gid) await switchGroup(sw.dataset.g); return; }
+    const a = e.target.closest('[data-gact]')?.dataset.gact;
+    if (a === 'share') {
+      const url = inviteLink(g), text = `Komm in meine ToolEx-Gruppe „${g.name}“ und leih dir Werkzeug von mir: ${url}`;
+      if (navigator.share) { try { await navigator.share({title:'ToolEx', text, url}); } catch (er) {} }
+      else copy(url, 'Einladungslink kopiert');
+    }
+    if (a === 'copy') copy(g.invite_code, 'Code kopiert');
+    if (a === 'new') { s.close(); openCreateGroup(); }
+    if (a === 'join') { s.close(); openJoinGroup(); }
+    if (a === 'leave') leaveGroup(g, s);
+  });
+}
+function copy(t, msg) {
+  (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast(msg), () => toast(t, 'info'));
+}
+async function switchGroup(gid) {
+  localStorage.setItem(GKEY, gid);
+  for (const k in stacks) stacks[k] = [];
+  await run(null, async () => { await reload(); render(true); toast('Gruppe: ' + (grp()?.name || ''), 'users'); });
+}
+function groupForm(kind) {
+  return kind === 'new'
+    ? `<label class="fl" for="gname">Name der Gruppe</label><input class="in" id="gname" maxlength="40" value="${D.groups.length ? '' : 'Werkstattfreunde'}" placeholder="z. B. Nachbarn Söflingen" autocomplete="off">
+       ${D.mine.length ? '' : `<label class="ins"><input type="checkbox" id="gseed" checked><span><b>9 Beispiel-Werkzeuge hinzufügen</b><small>7 Bosch-Geräte und 2 von Gardena, eingestellt unter deinem Namen. Du kannst sie jederzeit unter „Meine“ löschen.</small></span></label>`}`
+    : `<label class="fl" for="gcode">Einladungscode</label><input class="in codein" id="gcode" maxlength="8" placeholder="z. B. 4F7A2C9B" autocomplete="off" autocapitalize="characters" spellcheck="false">`;
+}
+async function createGroup(root, btn) {
+  const name = $('#gname', root).value.trim(), seed = $('#gseed', root)?.checked;
+  if (name.length < 2) { toast('Bitte gib einen Gruppennamen ein', 'info'); $('#gname', root).focus(); return false; }
+  return run(btn, async () => {
+    const g = await q(sb.rpc('create_group', {gname:name}));
+    if (seed) await q(sb.from('listings').insert(seedRows(g.id)));
+    localStorage.setItem(GKEY, g.id); for (const k in stacks) stacks[k] = []; tab = 'home';
+    await reload(); render(true); toast(`Gruppe „${g.name}“ erstellt`, 'users');
+    return true;
+  });
+}
+async function joinGroup(code, btn) {
+  code = code.trim().toUpperCase();
+  if (code.length < 6) { toast('Bitte gib den Einladungscode ein', 'info'); return false; }
+  return run(btn, async () => {
+    const g = await q(sb.rpc('join_group', {code}));
+    localStorage.setItem(GKEY, g.id); for (const k in stacks) stacks[k] = []; tab = 'home';
+    await reload(); render(true); toast(`Willkommen in „${g.name}“`, 'users');
+    return true;
+  });
+}
+function openCreateGroup() {
+  const s = sheet('Neue Gruppe', groupForm('new'), `<button class="btn g w" id="gOk">${ic('check', 18)}Gruppe erstellen</button>`);
+  setTimeout(() => $('#gname', s.el).focus(), 300);
+  $('#gOk', s.el).addEventListener('click', async e => { if (await createGroup(s.el, e.currentTarget)) s.close(); });
+}
+function openJoinGroup() {
+  const s = sheet('Gruppe beitreten', groupForm('join') + `<p class="hint">${ic('info', 16)}<span>Den Code bekommst du von jemandem aus der Gruppe – oder du öffnest einfach den Einladungslink.</span></p>`, `<button class="btn g w" id="jOk">${ic('check', 18)}Beitreten</button>`);
+  setTimeout(() => $('#gcode', s.el).focus(), 300);
+  $('#jOk', s.el).addEventListener('click', async e => { if (await joinGroup($('#gcode', s.el).value, e.currentTarget)) s.close(); });
+}
+function leaveGroup(g, s) {
+  if (D.requests.some(r => r.gid === g.id && ['bestaetigt', 'aktiv'].includes(r.status)))
+    return ask('Gerade nicht möglich', `In „${g.name}“ läuft noch eine bestätigte Miete. Verlassen ist nach der Rückgabe möglich.`, 'Verstanden', false, () => {}, true);
+  ask(`„${g.name}“ verlassen?`, 'Deine Angebote in dieser Gruppe werden gelöscht und offene Anfragen abgelehnt. Mit dem Einladungscode kannst du später wieder beitreten.', 'Verlassen', true, () => run(null, async () => {
+    const mineHere = D.mine.filter(l => l.gid === g.id).map(l => l.id);
+    if (mineHere.length) {
+      await q(sb.from('bookings').update({status:'abgelehnt'}).in('listing_id', mineHere).eq('status', 'angefragt'));
+      await q(sb.from('listings').delete().in('id', mineHere));
+    }
+    await q(sb.from('bookings').update({status:'storniert'}).eq('group_id', g.id).eq('renter', D.uid).eq('status', 'angefragt'));
+    await q(sb.from('group_members').delete().eq('group_id', g.id).eq('user_id', D.uid));
+    localStorage.removeItem(GKEY); for (const k in stacks) stacks[k] = []; tab = 'home';
+    s.close(); await reload(); render(true); toast(`„${g.name}“ verlassen`, 'users');
+  }));
 }
 
 /* Ausgangspunkt: GPS nach Freigabe oder manuelle Ortswahl */
@@ -571,20 +712,23 @@ function openBooking(id) {
     drawCal();
   });
   $('#ins', el).addEventListener('change', e => { ins = e.target.checked; drawCal(); });
-  $('#saveReq', s.el).addEventListener('click', () => {
+  $('#saveReq', s.el).addEventListener('click', e => {
     if (!a) return;
-    const r = mkReq({listingId:id, dir:'out', start:a, end:b || a, ins});
-    S.requests.push(r); save(); s.close();
-    toast(`Anfrage an ${person(l.owner).name.split(' ')[0]} gespeichert`);
-    tab = 'requests'; ui.reqSeg = 'out'; stacks.requests = [{name:'request', id:r.id}]; render(true);
-    scheduleAuto();
+    const end = b || a, days = nDays(a, end), rent = r2(days * l.price), fee = r2(rent * 0.1), insAmt = ins ? days * 2 : 0;
+    run(e.currentTarget, async () => {
+      const row = await q(sb.from('bookings').insert({group_id:l.gid, listing_id:id, renter:D.uid, owner:l.ownerId, start_date:a, end_date:end,
+        days, price:l.price, rent, fee, ins_amt:insAmt, total:r2(rent + fee + insAmt), snap:{model:l.model, brand:l.brand, img:l.img || null, photo:l.photo || null}}).select().single());
+      s.close(); await reload();
+      toast(`Anfrage an ${firstName(person(l.owner).name)} gesendet`);
+      tab = 'requests'; ui.reqSeg = 'out'; stacks.requests = [{name:'request', id:row.id}]; render(true);
+    });
   });
   drawCal();
 }
 
 /* Übergabe / Rückgabe erfassen */
 function openProto(id, kind) {
-  const r = S.requests.find(x => x.id === id); if (!r) return;
+  const r = D.requests.find(x => x.id === id); if (!r) return;
   const label = kind === 'handover' ? 'Übergabe' : 'Rückgabe';
   let cond = '', photo = null;
   const s = sheet(label + ' erfassen', `<p class="psub" style="margin:0 0 6px">${esc(r.snap.model)} · ${kind === 'handover' ? 'Zustand bei Abholung' : 'Zustand bei Rückgabe'}</p>
@@ -613,10 +757,10 @@ function openProto(id, kind) {
     const note = $('#nt', el).value.trim();
     if (!cond) { $('#cErr', el).hidden = false; return; }
     if (cond === 'Beschädigt' && note.length < 3) { $('#nErr', el).hidden = false; $('#nt', el).classList.add('err'); $('#nt', el).focus(); return; }
-    r[kind] = {cond, note, photo, at:ymd(today())};
-    r.status = kind === 'handover' ? 'aktiv' : 'abgeschlossen';
-    if (!save()) { r[kind].photo = null; save(); }
-    s.close(); render(); toast(kind === 'handover' ? 'Übergabe erfasst – viel Spaß beim Werkeln!' : 'Rückgabe erfasst – Miete abgeschlossen');
+    run($('#pSave', el), async () => {
+      await q(sb.from('bookings').update({[kind]:{cond, note, photo, at:ymd(today()), by:D.uid}, status:kind === 'handover' ? 'aktiv' : 'abgeschlossen'}).eq('id', r.id));
+      s.close(); await reload(); render(); toast(kind === 'handover' ? 'Übergabe erfasst – viel Spaß beim Werkeln!' : 'Rückgabe erfasst – Miete abgeschlossen');
+    });
   });
 }
 function shrink(file, max) {
@@ -635,7 +779,8 @@ function shrink(file, max) {
 /* Werkzeug einstellen */
 const norm = s => s.toLowerCase().replace(/[\s.\-\/]/g, '');
 function openNew() {
-  const f = {pick:null, manual:false, model:'', brand:'Bosch', type:'', cat:'Elektrowerkzeug', cond:'Sehr gut', price:5, desc:'', acc:'', photo:null, place:S.me.place, vis:'group'};
+  const f = {pick:null, manual:false, model:'', brand:'Bosch', type:'', cat:'Elektrowerkzeug', cond:'Sehr gut', price:5, desc:'', acc:'', photo:null, place:person('me').place, vis:'group'};
+  const gn = esc(grp()?.name || 'Gruppe');
   const s = sheet('Werkzeug einstellen', `<div id="nf"></div>`, `<button class="btn g w" id="nSave">${ic('check', 18)}Angebot speichern</button>`, true);
   const el = s.el, nf = $('#nf', el);
   const head = () => {
@@ -659,8 +804,8 @@ function openNew() {
     <details class="ex"><summary>Zubehör<small>${f.acc ? esc(f.acc) : 'optional'}</small>${ic('chevD', 18)}</summary><div class="dx"><label class="fl" for="ac">Mit Komma trennen</label><input class="in" id="ac" value="${esc(f.acc)}" placeholder="Akku 18 V, Ladegerät, Koffer" autocomplete="off"></div></details>
     <details class="ex"><summary>Foto<small>${f.photo ? 'eigenes Foto' : f.pick ? 'Herstellerfoto' : 'optional'}</small>${ic('chevD', 18)}</summary><div class="dx"><div class="photo">${f.photo ? `<img src="${f.photo}" alt="Eigenes Foto">` : ''}<label class="btn o s upl">${ic('camera', 18)}${f.photo ? 'Anderes Foto' : 'Foto hinzufügen'}<input type="file" accept="image/*" id="nph"></label>${f.photo ? `<button class="btn o s" data-act2="rmPhoto">Entfernen</button>` : ''}</div></div></details>
     <details class="ex"><summary>Abholort<small>${esc(place(f.place).label)}</small>${ic('chevD', 18)}</summary><div class="dx"><label class="fl" for="pp">Stadtteil (nur ungefähr sichtbar)</label><select class="in" id="pp">${PLACES.map(p => `<option value="${p.id}" ${f.place === p.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div></details>
-    <details class="ex"><summary>Sichtbarkeit<small>${f.vis === 'group' ? 'Werkstattfreunde' : 'Nur ich'}</small>${ic('chevD', 18)}</summary><div class="dx">
-      <label class="radio"><input type="radio" name="vis" value="group" ${f.vis === 'group' ? 'checked' : ''}><span><b>Gruppe Werkstattfreunde</b><small>Alle Mitglieder sehen und mieten das Werkzeug.</small></span></label>
+    <details class="ex"><summary>Sichtbarkeit<small>${f.vis === 'group' ? gn : 'Nur ich'}</small>${ic('chevD', 18)}</summary><div class="dx">
+      <label class="radio"><input type="radio" name="vis" value="group" ${f.vis === 'group' ? 'checked' : ''}><span><b>Gruppe ${gn}</b><small>Alle Mitglieder sehen und mieten das Werkzeug.</small></span></label>
       <label class="radio"><input type="radio" name="vis" value="me" ${f.vis === 'me' ? 'checked' : ''}><span><b>Nur ich</b><small>Gespeichert, aber noch nicht im Katalog.</small></span></label></div></details>`;
     if (!f.pick && !f.manual) sugg('');
   };
@@ -699,41 +844,18 @@ function openNew() {
   $('#nSave', el).addEventListener('click', () => {
     readInputs();
     if (!f.pick && !(f.manual && f.model)) { const m = $('#mErr', el); m.hidden = false; ($('#mm', el) || $('#bs', el))?.focus(); m.scrollIntoView({block:'center', behavior:'smooth'}); return; }
-    const p = place(f.place), j = Math.random();
-    const l = {id:'own-' + Date.now().toString(36), owner:'me', brand:f.brand || 'Ohne Marke', line:f.pick?.line, model:f.model, order:f.pick?.order, type:f.type || (f.cat === 'Garten' ? 'Gartengerät' : 'Werkzeug'), cat:f.cat,
-      price:f.price, cond:f.cond, desc:f.desc, acc:f.acc.split(',').map(x => x.trim()).filter(Boolean), img:f.pick?.img || null, photo:f.photo,
-      place:f.place, lat:p.lat + (j - .5) * 0.004, lng:p.lng + (Math.random() - .5) * 0.006, vis:f.vis, booked:[], meet:'', created:Date.now()};
-    S.own.unshift(l); S.me.place = f.place;
-    if (!save()) { l.photo = null; save(); }
-    s.close();
-    stacks[tab].push({name:'listing', id:l.id}); render(true);
-    toast(f.vis === 'group' ? 'Angebot ist jetzt für Werkstattfreunde sichtbar' : 'Angebot gespeichert (nur für dich)');
-    if (f.vis === 'group') setTimeout(() => simulateIncoming(l.id), 6000);
+    const p = place(f.place);
+    run($('#nSave', el), async () => {
+      const row = await q(sb.from('listings').insert({group_id:D.gid, owner:D.uid, brand:f.brand || 'Ohne Marke', line:f.pick?.line || null, model:f.model, order_no:f.pick?.order || null,
+        type:f.type || (f.cat === 'Garten' ? 'Gartengerät' : 'Werkzeug'), cat:f.cat, price:f.price, cond:f.cond, descr:f.desc, acc:f.acc.split(',').map(x => x.trim()).filter(Boolean),
+        img:f.pick?.img || null, photo:f.photo, place:f.place, lat:p.lat + (Math.random() - .5) * 0.004, lng:p.lng + (Math.random() - .5) * 0.006, vis:f.vis}).select().single());
+      s.close(); await reload();
+      stacks[tab].push({name:'listing', id:row.id}); render(true);
+      toast(f.vis === 'group' ? `Angebot ist jetzt für ${grp()?.name || 'die Gruppe'} sichtbar` : 'Angebot gespeichert (nur für dich)');
+    });
   });
   draw();
 }
-function simulateIncoming(id) {
-  const l = getL(id); if (!l || l.vis !== 'group') return;
-  const b = bookedSet(id); let st = 2; while (b.has(off(st)) || b.has(off(st + 1))) st++;
-  const r = mkReq({listingId:id, dir:'in', from:'mira', start:off(st), end:off(st + 1), ins:false});
-  S.requests.push(r); save(); renderTabbar();
-  if (!top() && tab === 'requests') render();
-  toast(`Neue Anfrage von Mira für ${l.model}`, 'inbox');
-}
-/* Ausgehende Anfragen werden von Freunden nach kurzer Zeit bestätigt */
-function scheduleAuto() {
-  S.requests.filter(r => r.dir === 'out' && r.status === 'angefragt' && !r.timer).forEach(r => {
-    r.timer = true;
-    setTimeout(() => {
-      delete r.timer; const x = S.requests.find(q => q.id === r.id);
-      if (!x || x.status !== 'angefragt') return;
-      x.status = 'bestaetigt'; save();
-      const t = top(); if (t?.name === 'request' && t.id === x.id || (!t && (tab === 'requests' || tab === 'home'))) render();
-      toast(`${person(x.snap.owner).name.split(' ')[0]} hat bestätigt – Treffpunkt freigeschaltet`);
-    }, 5000);
-  });
-}
-
 /* ================= Ereignisse ================= */
 document.addEventListener('click', e => {
   if (e.target.closest('#layer')) return;
@@ -756,9 +878,14 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && stackLayers.length) stackLayers[stackLayers.length - 1].close();
 });
 document.addEventListener('input', e => { if (e.target.id === 'q') { ui.q = e.target.value; homeGrid(); } });
+document.addEventListener('submit', e => {
+  const f = e.target.closest('form[data-form]'); if (!f) return;
+  e.preventDefault(); doAct(f.dataset.form, {}, f.querySelector('button[type=submit]'));
+});
 
-function doAct(a, d) {
-  const r = d.id && S.requests.find(x => x.id === d.id);
+function doAct(a, d, btn) {
+  const r = d.id && D.requests.find(x => x.id === d.id);
+  const setStatus = (status, msg, icon) => run(null, async () => { await q(sb.from('bookings').update({status}).eq('id', r.id)); await reload(); render(); toast(msg, icon); });
   switch (a) {
     case 'back': return back();
     case 'newListing': return openNew();
@@ -769,59 +896,202 @@ function doAct(a, d) {
     case 'toHome': return switchTab('home');
     case 'radPlus': S.radius = Math.min(30, S.radius + 5); save(); return render();
     case 'confirm': return openConfirm(r);
-    case 'decline': return ask('Anfrage ablehnen?', `${person(r.from).name} bekommt eine Absage für ${r.snap.model}.`, 'Ablehnen', true, () => { r.status = 'abgelehnt'; save(); render(); toast('Anfrage abgelehnt', 'x'); });
-    case 'withdraw': return ask('Anfrage zurückziehen?', 'Der Zeitraum wird wieder freigegeben.', 'Zurückziehen', true, () => { r.status = 'storniert'; save(); render(); toast('Anfrage zurückgezogen', 'x'); });
+    case 'decline': return ask('Anfrage ablehnen?', `${person(r.from).name} bekommt eine Absage für ${r.snap.model}.`, 'Ablehnen', true, () => setStatus('abgelehnt', 'Anfrage abgelehnt', 'x'));
+    case 'withdraw': return ask('Anfrage zurückziehen?', 'Der Zeitraum wird wieder freigegeben.', 'Zurückziehen', true, () => setStatus('storniert', 'Anfrage zurückgezogen', 'x'));
     case 'proto': return openProto(d.id, d.kind);
     case 'delListing': return delListing(d.id);
     case 'editName': return editName();
     case 'checkUpdate': return checkUpdate(true);
     case 'doUpdate': return doUpdate(d.v);
-    case 'reset': return ask('Beispieldaten wiederherstellen?', 'Deine eigenen Angebote, Anfragen und Protokolle auf diesem Gerät werden gelöscht.', 'Wiederherstellen', true, () => { S = fresh(); save(); for (const k in stacks) stacks[k] = []; tab = 'home'; ui.q = ''; ui.cat = 'Alle'; render(true); toast('Beispieldaten wiederhergestellt', 'refresh'); });
+    case 'logout': return ask('Abmelden?', 'Deine Angebote und Anfragen bleiben gespeichert. Zum Anmelden bekommst du wieder einen Code per E-Mail.', 'Abmelden', true, () => run(null, () => sb.auth.signOut()));
+    /* Anmeldung und Einrichtung */
+    case 'sendCode': return sendCode(btn);
+    case 'verifyCode': return verifyCode(btn);
+    case 'resend': return sendCode(btn, true);
+    case 'otherMail': auth.step = 'email'; return render(true);
+    case 'saveProfile': return saveProfile(btn);
+    case 'onCreate': return createGroup($('#view'), btn);
+    case 'onJoin': return joinGroup($('#gcode').value, btn);
+    case 'retry': location.reload(); return;
   }
 }
 function openConfirm(r) {
   const s = sheet('Anfrage bestätigen', `<p class="psub" style="margin:0 0 10px">${esc(person(r.from).name)} möchte <b>${esc(r.snap.model)}</b> von ${fmtD(r.start)} bis ${fmtD(r.end)} leihen.</p>
-    <label class="fl" for="mp">Genauer Treffpunkt *</label><input class="in" id="mp" value="${esc(S.me.meet)}" placeholder="z. B. Straße, Hausnummer, Hinterhof" autocomplete="off">
-    <p class="hint">${ic('lock', 16)}<span>Der Treffpunkt wird erst nach deiner Bestätigung für ${esc(person(r.from).name.split(' ')[0])} sichtbar.</span></p><p class="errm" id="mpErr" hidden>Bitte gib einen Treffpunkt an.</p>`,
+    <label class="fl" for="mp">Genauer Treffpunkt *</label><input class="in" id="mp" value="${esc(S.meet)}" placeholder="z. B. Straße, Hausnummer, Hinterhof" autocomplete="off">
+    <p class="hint">${ic('lock', 16)}<span>Der Treffpunkt wird erst nach deiner Bestätigung für ${esc(firstName(person(r.from).name))} sichtbar.</span></p><p class="errm" id="mpErr" hidden>Bitte gib einen Treffpunkt an.</p>`,
     `<button class="btn g w" id="cOk">${ic('check', 18)}Bestätigen</button>`);
-  $('#cOk', s.el).addEventListener('click', () => {
+  $('#cOk', s.el).addEventListener('click', e => {
     const v = $('#mp', s.el).value.trim();
     if (v.length < 3) { $('#mpErr', s.el).hidden = false; $('#mp', s.el).classList.add('err'); return; }
-    S.me.meet = v; r.snap.meet = v; r.status = 'bestaetigt'; save(); s.close(); render(); toast('Anfrage bestätigt – Treffpunkt geteilt');
+    run(e.currentTarget, async () => {
+      await q(sb.from('bookings').update({status:'bestaetigt', meet:v}).eq('id', r.id));
+      S.meet = v; save(); s.close(); await reload(); render(); toast('Anfrage bestätigt – Treffpunkt geteilt');
+    });
   });
 }
 function delListing(id) {
   const l = getL(id); if (!l) return;
-  if (S.requests.some(r => r.listingId === id && ['bestaetigt', 'aktiv'].includes(r.status)))
+  if (D.requests.some(r => r.listingId === id && ['bestaetigt', 'aktiv'].includes(r.status)))
     return ask('Gerade verliehen', `„${l.model}“ hat eine bestätigte oder laufende Miete. Löschen ist nach der Rückgabe möglich.`, 'Verstanden', false, () => {}, true);
-  ask('Angebot löschen?', `„${l.model}“ wird aus deinem Profil und dem Katalog entfernt. Offene Anfragen dazu werden abgelehnt.`, 'Löschen', true, () => {
-    S.own = S.own.filter(x => x.id !== id);
-    S.requests.forEach(r => { if (r.listingId === id && r.status === 'angefragt') r.status = 'abgelehnt'; });
-    save();
+  ask('Angebot löschen?', `„${l.model}“ wird aus deinem Profil und dem Katalog entfernt. Offene Anfragen dazu werden abgelehnt.`, 'Löschen', true, () => run(null, async () => {
+    await q(sb.from('bookings').update({status:'abgelehnt'}).eq('listing_id', id).eq('status', 'angefragt'));
+    await q(sb.from('listings').delete().eq('id', id));
     for (const k in stacks) stacks[k] = stacks[k].filter(v => !(v.name === 'listing' && v.id === id));
-    render(); toast('Angebot gelöscht', 'trash');
-  });
+    await reload(); render(); toast('Angebot gelöscht', 'trash');
+  }));
 }
 function editName() {
-  const s = sheet('Dein Name', `<label class="fl" for="nm">So sehen dich deine Freunde</label><input class="in" id="nm" value="${esc(S.me.name)}" placeholder="Vor- und Nachname" maxlength="40" autocomplete="name">`, `<button class="btn g w" id="nmOk">Speichern</button>`);
-  setTimeout(() => $('#nm', s.el).focus(), 300);
-  $('#nmOk', s.el).addEventListener('click', () => { S.me.name = $('#nm', s.el).value.trim(); save(); s.close(); render(); });
+  const me = person('me');
+  const s = sheet('Dein Profil', `<label class="fl" for="nm" style="margin-top:0">So sehen dich deine Freunde</label><input class="in" id="nm" value="${esc(D.profile?.name || '')}" placeholder="Vor- und Nachname" maxlength="40" autocomplete="name">
+    <label class="fl" for="npl">Dein Stadtteil</label><select class="in" id="npl">${PLACES.map(p => `<option value="${p.id}" ${me.place === p.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select>`, `<button class="btn g w" id="nmOk">Speichern</button>`);
+  $('#nmOk', s.el).addEventListener('click', e => {
+    const name = $('#nm', s.el).value.trim();
+    if (name.length < 2) { toast('Bitte gib deinen Namen ein', 'info'); return; }
+    run(e.currentTarget, async () => {
+      D.profile = await q(sb.from('profiles').update({name, place:$('#npl', s.el).value}).eq('id', D.uid).select().single());
+      s.close(); await reload(); render();
+    });
+  });
+}
+
+/* ================= Anmeldung & Einrichtung ================= */
+const gateLogo = `<div class="glogo">${MARK()}<b>ToolEx</b><span>Werkzeug teilen im Freundeskreis</span></div>`;
+function gateView() {
+  if (!sb) return `<div class="gw">${gateLogo}<div class="gcard"><h2>Server nicht verbunden</h2><p>Die Verbindungsdaten fehlen in <code>config.js</code>.</p></div></div>`;
+  if (!D.ready) return `<div class="gw">${gateLogo}<div class="spin big"></div></div>`;
+  if (D.err) return `<div class="gw">${gateLogo}<div class="gcard"><h2>Keine Verbindung</h2><p>${esc(D.err)}</p><button class="btn g w" data-act="retry">${ic('refresh', 18)}Erneut versuchen</button></div></div>`;
+  if (!D.uid) return auth.step === 'code' ? `<div class="gw">${gateLogo}
+    <form class="gcard" data-form="verifyCode"><h2>Schau in dein Postfach</h2><p>Wir haben dir eine E-Mail an <b>${esc(auth.email)}</b> geschickt. Tippe dort auf den Anmelde-Link – oder gib hier den Code ein, falls die Mail einen enthält. Schau auch im Spam-Ordner nach.</p>
+      <label class="fl" for="otp">Code aus der E-Mail</label><input class="in codein" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" autofocus>
+      <button class="btn g w" type="submit" style="margin-top:14px">${ic('check', 18)}Anmelden</button>
+      <div class="glinks"><button class="link" type="button" data-act="resend">Code erneut senden</button><button class="link" type="button" data-act="otherMail">Andere E-Mail</button></div></form></div>`
+    : `<div class="gw">${gateLogo}
+    <form class="gcard" data-form="sendCode"><h2>Anmelden</h2><p>Gib deine E-Mail-Adresse ein. Du bekommst eine Mail zum Anmelden – ganz ohne Passwort.</p>
+      <label class="fl" for="mail">E-Mail</label><input class="in" id="mail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="${esc(auth.email)}" placeholder="name@beispiel.de" autofocus>
+      <button class="btn g w" type="submit" style="margin-top:14px">Code senden</button></form>
+    <p class="hint" style="justify-content:center">${ic('lock', 16)}<span>Neu hier? Bei der ersten Anmeldung wird dein Konto angelegt.</span></p></div>`;
+  if (!D.profile?.name) return `<div class="gw">${gateLogo}
+    <form class="gcard" data-form="saveProfile"><h2>Wie heißt du?</h2><p>So sehen dich deine Freunde in der Gruppe.</p>
+      <label class="fl" for="pname">Vor- und Nachname</label><input class="in" id="pname" maxlength="40" autocomplete="name" placeholder="z. B. Alex Schmidt" autofocus>
+      <label class="fl" for="pplace">Dein Stadtteil</label><select class="in" id="pplace">${PLACES.map(p => `<option value="${p.id}" ${S.start.id === p.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select>
+      <p class="hint">${ic('pin', 16)}<span>Andere sehen nur den Stadtteil, nie deine Adresse.</span></p>
+      <button class="btn g w" type="submit" style="margin-top:14px">Weiter</button></form></div>`;
+  if (!D.groups.length) return `<div class="gw">${gateLogo}
+    <form class="gcard" data-form="onJoin"><h2>Einer Gruppe beitreten</h2><p>Du hast einen Einladungscode von Freunden?</p>${groupForm('join')}
+      <button class="btn n w" type="submit" style="margin-top:14px">Beitreten</button></form>
+    <form class="gcard" data-form="onCreate"><h2>Eigene Gruppe gründen</h2><p>Danach lädst du deine Freunde per Link ein.</p>${groupForm('new')}
+      <button class="btn g w" type="submit" style="margin-top:14px">${ic('plus', 18)}Gruppe erstellen</button></form></div>`;
+  return '';
+}
+async function sendCode(btn, resend) {
+  const el = $('#mail'); if (el) auth.email = el.value.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(auth.email)) { toast('Bitte gib eine gültige E-Mail ein', 'info'); el?.focus(); return; }
+  await run(btn, async () => {
+    await q(sb.auth.signInWithOtp({email:auth.email, options:{shouldCreateUser:true, emailRedirectTo:location.origin + location.pathname}}));
+    auth.step = 'code'; render(true); toast(resend ? 'Neuer Code ist unterwegs' : 'Code ist unterwegs', 'inbox');
+  });
+}
+async function verifyCode(btn) {
+  const token = $('#otp').value.replace(/\D/g, '');
+  if (token.length < 6) { toast('Bitte gib den Code aus der E-Mail ein', 'info'); return; }
+  await run(btn, async () => {
+    const {session} = await q(sb.auth.verifyOtp({email:auth.email, token, type:'email'}));
+    await afterLogin(session.user);
+  });
+}
+async function saveProfile(btn) {
+  const name = $('#pname').value.trim();
+  if (name.length < 2) { toast('Bitte gib deinen Namen ein', 'info'); $('#pname').focus(); return; }
+  const pl = place($('#pplace').value);
+  await run(btn, async () => {
+    D.profile = await q(sb.from('profiles').update({name, place:pl.id}).eq('id', D.uid).select().single());
+    if (S.start.src === 'manual') { S.start = {src:'manual', id:pl.id, label:pl.label, lat:pl.lat, lng:pl.lng}; save(); }
+    await reload(); render(true);
+  });
+}
+async function afterLogin(user) {
+  D.uid = user.id; D.email = user.email || '';
+  try {
+    await ensureProfile();
+    const code = sessionStorage.getItem('toolex.join');
+    if (code) {
+      sessionStorage.removeItem('toolex.join');
+      try { const g = await q(sb.rpc('join_group', {code})); localStorage.setItem(GKEY, g.id); toast(`Willkommen in „${g.name}“`, 'users'); }
+      catch (e) { toast('Einladungscode nicht gefunden', 'info'); }
+    }
+    await reload(); D.err = null;
+    subscribe();
+  } catch (e) { console.error(e); D.err = errText(e); }
+  D.ready = true; render(true);
+}
+function signedOut() {
+  if (chan) { sb.removeChannel(chan); chan = null; }
+  Object.assign(D, {uid:null, email:'', profile:null, groups:[], gid:null, members:[], profiles:{}, listings:[], mine:[], requests:[], busy:[]});
+  auth.step = 'email'; for (const k in stacks) stacks[k] = []; tab = 'home';
+  render(true);
+}
+
+/* ================= Live-Aktualisierung ================= */
+let chan = null, soonT = null, dirty = false;
+function subscribe() {
+  if (chan) sb.removeChannel(chan);
+  chan = sb.channel('toolex-' + D.uid)
+    .on('postgres_changes', {event:'*', schema:'public', table:'bookings'}, onBooking)
+    .on('postgres_changes', {event:'*', schema:'public', table:'listings'}, () => soon())
+    .subscribe();
+}
+function onBooking(p) {
+  const n = p.new || {}, old = D.requests.find(r => r.id === n.id);
+  if (p.eventType === 'INSERT' && n.owner === D.uid) toast(`Neue Anfrage von ${firstName(person(n.renter).name)} für ${n.snap?.model || 'dein Werkzeug'}`, 'inbox');
+  if (p.eventType === 'UPDATE' && old && old.status !== n.status) {
+    const who = firstName(person(n.renter === D.uid ? n.owner : n.renter).name);
+    const msg = {bestaetigt:`${who} hat bestätigt – Treffpunkt freigeschaltet`, abgelehnt:`${who} hat die Anfrage abgelehnt`, storniert:`${who} hat die Anfrage zurückgezogen`,
+      aktiv:`Übergabe von ${n.snap?.model || 'Werkzeug'} erfasst`, abgeschlossen:`Rückgabe von ${n.snap?.model || 'Werkzeug'} erfasst`}[n.status];
+    const by = {bestaetigt:n.owner, abgelehnt:n.owner, storniert:n.renter, aktiv:n.handover?.by, abgeschlossen:n.ret?.by}[n.status];
+    if (msg && by && by !== D.uid) toast(msg, n.status === 'abgelehnt' || n.status === 'storniert' ? 'x' : 'check');
+  }
+  soon();
+}
+/* Daten neu laden; die Ansicht nur neu zeichnen, wenn der Nutzer gerade nichts eingibt */
+function soon() {
+  clearTimeout(soonT);
+  soonT = setTimeout(async () => {
+    if (!D.uid) return;
+    try { await reload(); } catch (e) { return; }
+    const typing = document.activeElement?.matches?.('#view input, #view textarea');
+    if (stackLayers.length || typing) { dirty = true; renderTabbar(); }
+    else render();
+  }, 350);
 }
 
 /* ================= Start ================= */
-S = load() || fresh();
-/* Umzug von alten Ortsdaten: unbekannte Orte auf Ulm-Mitte setzen */
+S = loadPrefs();
 {
   const known = id => PLACES.some(p => p.id === id), d = PLACES[0];
   if (S.start.src === 'manual' && !known(S.start.id)) S.start = {src:'manual', id:d.id, label:d.label, lat:d.lat, lng:d.lng};
-  if (!known(S.me.place)) S.me.place = d.id;
-  S.own.forEach(l => { if (!known(l.place)) { l.place = d.id; l.lat = d.lat + (Math.random() - .5) * 0.004; l.lng = d.lng + (Math.random() - .5) * 0.006; } });
-  S.requests.forEach(r => { const s = SEED.find(x => x.id === r.listingId); if (s && r.dir === 'out') r.snap.meet = s.meet; });
+  save();
 }
-S.requests.forEach(r => delete r.timer);
-save();
-render(true);
-scheduleAuto();
+async function boot() {
+  const join = new URLSearchParams(location.search).get('join');
+  if (join) {
+    sessionStorage.setItem('toolex.join', join.toUpperCase());
+    const u = new URL(location.href); u.searchParams.delete('join'); history.replaceState(null, '', u);
+  }
+  const hp = new URLSearchParams(location.hash.slice(1));
+  const linkErr = hp.get('error_description');
+  render(true);
+  if (!sb) return;
+  if (linkErr) toast(/expired|invalid/i.test(linkErr) ? 'Der Anmelde-Link ist abgelaufen – fordere einen neuen an' : 'Anmeldung fehlgeschlagen – bitte erneut versuchen', 'info');
+  sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') setTimeout(signedOut, 0); });
+  try {
+    const {session} = await q(sb.auth.getSession());
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    if (session) return afterLogin(session.user);
+  } catch (e) {}
+  D.ready = true; render(true);
+}
+boot();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D.uid) soon(); });
 
 /* Update-Prüfung: vergleicht die laufende Version mit version.json auf dem Server */
 let updBanner = null;

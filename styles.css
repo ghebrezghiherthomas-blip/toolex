@@ -357,3 +357,37 @@ details.ex .fl{margin-top:4px}
 .upd .ic{color:var(--green)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (min-width:600px){html,body{background:#DCE6E0}}
+/* Gruppenname im Kopf */
+.pill{min-width:0;max-width:60%}
+.pill .gn{overflow:hidden;text-overflow:ellipsis}
+/* Anmeldung & Einrichtung */
+#view.gate{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 32px)}
+.gw{min-height:calc(100dvh - 80px);display:flex;flex-direction:column;justify-content:center;gap:14px;max-width:440px;margin:0 auto}
+.glogo{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:10px;text-align:center}
+.glogo .mark{width:64px;height:64px}
+.glogo b{font-size:30px;font-weight:800;letter-spacing:-.02em;color:var(--navy)}
+.glogo span{color:var(--muted);font-size:14px}
+.gcard{background:var(--card);border-radius:24px;padding:20px;box-shadow:var(--sh)}
+.gcard h2{font-size:21px;font-weight:800;letter-spacing:-.01em;margin-bottom:4px}
+.gcard p{color:var(--muted);font-size:14.5px;line-height:1.45}
+.gcard p b{color:var(--ink)}
+.gcard code{background:var(--mint);padding:1px 6px;border-radius:6px}
+.glinks{display:flex;justify-content:space-between;margin-top:6px}
+.codein{font-size:22px;font-weight:800;letter-spacing:.22em;text-align:center;text-transform:uppercase}
+.codein::placeholder{color:#B7C6BE;letter-spacing:.22em}
+.spin{width:20px;height:20px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;display:inline-block;animation:spin .8s linear infinite}
+.spin.big{width:34px;height:34px;color:var(--green-d);margin:10px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Gruppen-Sheet */
+.gsw{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+.gsw button{display:flex;align-items:center;gap:12px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:12px 14px;text-align:left;min-height:56px}
+.gsw button.on{border-color:var(--green);background:var(--green-l)}
+.gsw .gi{flex:none;width:34px;height:34px;border-radius:50%;background:var(--navy);color:var(--green);display:grid;place-items:center}
+.gsw .tx{flex:1}
+.gsw small{display:block;color:var(--muted);font-size:12.5px}
+.gsw .ic{color:var(--green-d)}
+.invite{background:var(--navy);color:#fff;border-radius:22px;padding:16px;margin-top:12px;text-align:center}
+.invite small{color:#9FB4BF;font-size:13px}
+.invite .code{display:block;font-size:30px;font-weight:800;letter-spacing:.18em;margin:4px 0 12px;color:var(--green)}
+.invite .btn.o{background:transparent;color:#fff;border-color:#2E5263}
+.link.danger{color:var(--red);display:flex;margin:12px auto 0}
