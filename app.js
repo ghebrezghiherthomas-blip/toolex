@@ -1,6 +1,6 @@
 {
 'use strict';
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.1.0';
 /* ================= Helfer ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -68,7 +68,8 @@ const COLORS = ['#0E5A70', '#1E9E55', '#7A4E0E', '#6B3FA0', '#B23A48', '#2D6A8F'
 const colorOf = id => COLORS[[...String(id)].reduce((x, c) => x + c.charCodeAt(0), 0) % COLORS.length];
 const sinceOf = ts => { if (!ts) return ''; const d = new Date(ts); return `${MON[d.getMonth()]} ${d.getFullYear()}`; };
 
-/* Bosch-Modelldatenbank für „Werkzeug einstellen“ (Suche nach Modell oder Bestellnummer) */
+/* Modelldatenbank für „Werkzeug einstellen“ (Suche nach Modell oder Bestellnummer), mit Zubehör-Vorschlägen */
+const BRANDS = ['Bosch', 'Gardena'];
 const BOSCH = [
   {model:'GSB 18V-55', line:'Professional', order:'06019H5302', type:'Akku-Schlagbohrschrauber', cat:'Elektrowerkzeug', price:6, img:'img/gsb18v55.png?v=3',
    desc:'Bürstenloser Akku-Schlagbohrschrauber mit 55 Nm und zwei Gängen. Bohrt und schraubt in Holz, Metall und Mauerwerk – ideal für Dübellöcher und Möbelmontage.'},
@@ -85,6 +86,34 @@ const BOSCH = [
   {model:'GKS 18V-57-2 L', line:'Professional', order:'06016C1100', type:'Akku-Handkreissäge', cat:'Elektrowerkzeug', price:10, img:'img/gks18v57.png?v=3',
    desc:'Akku-Handkreissäge mit bürstenlosem Motor und bis zu 57 mm Schnitttiefe. Sägt Holz und Holzwerkstoffe sauber – vom Terrassenbrett bis zur Arbeitsplatte.'}
 ];
+const ACC_BOSCH = {
+  'Akku-Schlagbohrschrauber':['Akku 18 V 2,0 Ah','Akku 18 V 4,0 Ah','Ladegerät','Bit-Set','Steinbohrer-Set','Zusatzgriff','Koffer / L-BOXX'],
+  'Akku-Bohrschrauber':['Akku 18 V 2,0 Ah','Akku 18 V 4,0 Ah','Ladegerät','Bit-Set','Holzbohrer-Set','Gürtelclip','Koffer / L-BOXX'],
+  'Bohrhammer mit SDS plus':['SDS-plus-Bohrer-Set','Meißel','Wechselbohrfutter','Zusatzgriff','Tiefenanschlag','Staubabsaugung','Koffer'],
+  'Akku-Bohrhammer':['Akku 18 V 2,5 Ah','Ladegerät','SDS-quick-Bohrer','Schnellspannbohrfutter-Aufsatz','Koffer'],
+  'Akku-Handkreissäge':['Akku 18 V 5,5 Ah','Ladegerät','Sägeblatt Holz','Parallelanschlag','Führungsschiene','Absaugadapter','L-BOXX']
+};
+const GARDENA = [
+  {model:'PowerMax 32/18V P4A', order:'14632-20', type:'Akku-Rasenmäher', price:8, img:'img/powermax.png?v=3',
+   desc:'Leichter Akku-Rasenmäher mit 32 cm Schnittbreite und zentraler Schnitthöhenverstellung. Passt für kleine Rasenflächen und lässt sich platzsparend zusammenklappen.',
+   accs:['Akku 18 V P4A','Ladegerät','Grasfangkorb','Mulchkit']},
+  {model:'EasyCut 40/18V P4A', order:'14733-20', type:'Akku-Heckenschere', price:5, img:'img/easycut.png?v=3',
+   desc:'Leichte Akku-Heckenschere mit 40 cm Messerlänge für kleine bis mittelgroße Hecken. Schneidet Zweige bis etwa 16 mm sauber und leise.',
+   accs:['Akku 18 V P4A','Ladegerät','Messerschutz','Schnittgutsammler']},
+  {model:'ComfortCut 23/18V P4A', order:'14701-20', type:'Akku-Rasentrimmer', price:4, img:'img/comfortcut23.png?v=1',
+   desc:'Akku-Rasentrimmer mit 23 cm Schnittkreis, Teleskopstiel und verstellbarem Zusatzgriff. Für Rasenkanten und Ecken, die der Mäher nicht erreicht.',
+   accs:['Akku 18 V P4A','Ladegerät','Ersatzfadenspule','Pflanzenschutzbügel']},
+  {model:'PowerJet 18V P4A', order:'14890-20', type:'Akku-Laubbläser', price:4, img:'img/powerjet18.png?v=1',
+   desc:'Leichter Akku-Laubbläser mit bis zu 100 km/h Blasgeschwindigkeit. Räumt Laub und Schnittgut von Terrasse, Einfahrt und Gehweg.',
+   accs:['Akku 18 V P4A','Ladegerät','Flachdüse']},
+  {model:'PowerCut 20/18V P4A', order:'14750-55', type:'Akku-Gras- und Strauchschere', price:3, img:'img/powercut20.png?v=1',
+   desc:'Handliche Akku-Schere mit Wechselmessern für Rasenkanten und kleine Sträucher. Ideal für Formschnitt und schwer erreichbare Stellen.',
+   accs:['Akku 18 V P4A','Ladegerät','Grasschermesser','Strauchschermesser','Aufbewahrungstasche']}
+];
+const MODELS = BOSCH.map(b => Object.assign({brand:'Bosch', accs:ACC_BOSCH[b.type] || []}, b))
+  .concat(GARDENA.map(g => Object.assign({brand:'Gardena', line:'', cat:'Garten'}, g)));
+const ACC_GENERIC = {Elektrowerkzeug:['Akku','Ladegerät','Koffer','Bit-Set','Bohrer-Set','Zusatzgriff'], Garten:['Akku','Ladegerät','Fangkorb','Messerschutz','Ersatzfaden'], Handwerkzeug:['Koffer','Ersatzteile'], Sonstiges:['Koffer','Anleitung']};
+
 
 /* Beispiel-Werkzeuge: werden beim Anlegen einer Gruppe auf Wunsch deinem Konto zugeordnet */
 const SEED = [
@@ -105,8 +134,8 @@ const SEED = [
 function seedRows(gid) {
   const pl = place(D.profile?.place);
   return SEED.map(s => {
-    const b = s.bosch && BOSCH.find(x => x.model === s.bosch);
-    return {group_id:gid, owner:D.uid, brand:s.brand || 'Bosch', line:b?.line || null, model:b?.model || s.model, order_no:b?.order || null,
+    const b = MODELS.find(x => x.model === (s.bosch || s.model));
+    return {group_id:gid, owner:D.uid, brand:b?.brand || s.brand || 'Bosch', line:b?.line || null, model:b?.model || s.model, order_no:b?.order || null,
       type:b?.type || s.type, cat:b?.cat || s.cat, price:b?.price || s.price, cond:s.cond, descr:b?.desc || s.desc, acc:s.acc, img:b?.img || s.img,
       place:pl.id, lat:pl.lat + (Math.random() - .5) * 0.004, lng:pl.lng + (Math.random() - .5) * 0.006, vis:'group'};
   });
@@ -416,7 +445,7 @@ function viewListing(id) {
   <div class="dbody">
     <p class="brand">${esc(l.brand)}${l.line ? ' ' + esc(l.line) : ''} · ${esc(l.cat)}</p>
     <h1 class="dtitle">${esc(l.model)}</h1>
-    <p class="dsub">${esc(l.type)}${l.order ? ` · Best.-Nr. ${esc(l.order)}` : ''}</p>
+    <p class="dsub">${esc(l.type)}${l.order ? ` · ${l.brand === 'Bosch' ? 'Best.-Nr.' : 'Art.-Nr.'} ${esc(l.order)}` : ''}</p>
     <div class="facts"><div class="fact"><small>Zustand</small><b>${esc(l.cond)}</b></div><div class="fact"><small>Verfügbar</small><b>${availText(l.id)}</b></div><div class="fact"><small>Entfernung</small><b>${fmtKm(dist(l)).replace('ca. ', '')}</b></div></div>
     <button class="ownrow" data-open="profile:${p.id}">${avatar(p, 'm')}<span><small>Verliehen von</small><b>${esc(mine ? 'Dir' : p.name)}</b><small>${esc(place(l.place).label)}</small></span>${ic('chevR', 20)}</button>
     ${l.acc?.length ? `<div class="box"><h3>${ic('box', 18)}Zubehör</h3><div class="acc">${l.acc.map(a => `<span>${esc(a)}</span>`).join('')}</div></div>` : ''}
@@ -779,18 +808,19 @@ function shrink(file, max) {
 /* Werkzeug einstellen */
 const norm = s => s.toLowerCase().replace(/[\s.\-\/]/g, '');
 function openNew() {
-  const f = {pick:null, manual:false, model:'', brand:'Bosch', type:'', cat:'Elektrowerkzeug', cond:'Sehr gut', price:5, desc:'', acc:'', photo:null, place:person('me').place, vis:'group'};
+  const f = {pick:null, manual:false, bsel:'Bosch', accSel:[], model:'', brand:'Bosch', type:'', cat:'Elektrowerkzeug', cond:'Sehr gut', price:5, desc:'', acc:'', photo:null, place:person('me').place, vis:'group'};
   const gn = esc(grp()?.name || 'Gruppe');
   const s = sheet('Werkzeug einstellen', `<div id="nf"></div>`, `<button class="btn g w" id="nSave">${ic('check', 18)}Angebot speichern</button>`, true);
   const el = s.el, nf = $('#nf', el);
   const head = () => {
-    if (f.pick) return `<div class="picked"><span class="th"><img src="${f.pick.img}" alt=""></span><span class="tx"><small>Bosch ${esc(f.pick.line)}</small><b>${esc(f.pick.model)}</b><small>${esc(f.pick.type)} · ${esc(f.pick.order)}</small></span><button class="ib m" data-act2="unpick" aria-label="Anderes Modell wählen">${ic('x', 18)}</button></div>`;
+    if (f.pick) return `<div class="picked"><span class="th"><img src="${f.pick.img}" alt=""></span><span class="tx"><small>${esc(f.pick.brand)}${f.pick.line ? ' ' + esc(f.pick.line) : ''}</small><b>${esc(f.pick.model)}</b><small>${esc(f.pick.type)} · ${esc(f.pick.order)}</small></span><button class="ib m" data-act2="unpick" aria-label="Anderes Modell wählen">${ic('x', 18)}</button></div>`;
     if (f.manual) return `<label class="fl" for="mm" style="margin-top:4px">Modell *</label><input class="in" id="mm" value="${esc(f.model)}" placeholder="z. B. Stichsäge PST 18 LI" autocomplete="off">
       <div class="row2"><div><label class="fl" for="mb">Marke</label><input class="in" id="mb" value="${esc(f.brand)}" autocomplete="off"></div><div><label class="fl" for="mc">Kategorie</label><select class="in" id="mc">${['Elektrowerkzeug', 'Garten', 'Handwerkzeug', 'Sonstiges'].map(c => `<option ${f.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div>
       <label class="fl" for="mt">Gerätetyp</label><input class="in" id="mt" value="${esc(f.type)}" placeholder="z. B. Akku-Stichsäge" autocomplete="off">
       <p class="errm" id="mErr" hidden>Bitte gib ein Modell ein.</p>
-      <button class="link" data-act2="toSearch">${ic('search', 16)}Doch nach Bosch-Modell suchen</button>`;
-    return `<label class="search" style="box-shadow:none;border:1.5px solid var(--line)">${ic('search', 20)}<input id="bs" placeholder="Bosch-Modell oder Bestellnummer" autocomplete="off" enterkeyhint="search"><span class="sr">Bosch-Modell suchen</span></label>
+      <button class="link" data-act2="toSearch">${ic('search', 16)}Doch nach Modell suchen</button>`;
+    return `<div class="chips" style="margin:0 0 10px">${BRANDS.map(b => `<button class="chip ${f.bsel === b ? 'on' : ''}" data-bsel="${b}">${b === 'Gardena' ? ic('leaf', 16) : ic('bolt', 16)}${b}</button>`).join('')}</div>
+      <label class="search" style="box-shadow:none;border:1.5px solid var(--line)">${ic('search', 20)}<input id="bs" placeholder="${f.bsel}-Modell oder Artikelnummer" autocomplete="off" enterkeyhint="search"><span class="sr">${f.bsel}-Modell suchen</span></label>
       <div class="sugg" id="sg"></div><p class="errm" id="mErr" hidden>Wähle ein Modell oder gib es manuell ein.</p>
       <button class="link" data-act2="manual">${ic('edit', 16)}Modell nicht dabei? Manuell eingeben</button>`;
   };
@@ -799,9 +829,11 @@ function openNew() {
     <span class="fl">Zustand</span><div class="opts">${['Neuwertig', 'Sehr gut', 'Gut', 'Gebrauchsspuren'].map(c => `<button class="opt ${f.cond === c ? 'on' : ''}" data-cond="${c}">${c}</button>`).join('')}</div>
     <span class="fl">Tagespreis${f.pick ? ` <span style="color:var(--muted);font-weight:600">· Vorschlag ${eur(f.pick.price)}</span>` : ''}</span>
     <div class="stepper"><button data-p="-0.5" aria-label="Preis senken">${ic('minus', 20)}</button><input id="pr" inputmode="decimal" value="${String(f.price).replace('.', ',')}" aria-label="Tagespreis in Euro"><span>€ /Tag</span><button data-p="0.5" aria-label="Preis erhöhen">${ic('plus', 20)}</button></div>
+    <span class="fl">Zubehör <span style="color:var(--muted);font-weight:600">· tippe an, was dabei ist</span></span>
+    <div class="accs">${accList().map(a => { const on = f.accSel.includes(a); return `<button class="accb ${on ? 'on' : ''}" data-acc="${esc(a)}" aria-pressed="${on}">${ic(on ? 'check' : 'plus', 16, 2.4)}${esc(a)}</button>`; }).join('')}</div>
+    <input class="in" id="ac" value="${esc(f.acc)}" placeholder="Weiteres Zubehör, mit Komma trennen" autocomplete="off" style="margin-top:8px">
     <h3 class="fl" style="margin-top:22px">Weitere Angaben</h3>
     <details class="ex"><summary>Beschreibung<small>${f.desc ? 'ausgefüllt' : 'optional'}</small>${ic('chevD', 18)}</summary><div class="dx"><textarea class="in" id="ds" maxlength="500" placeholder="Was kann das Gerät, worauf achten?">${esc(f.desc)}</textarea></div></details>
-    <details class="ex"><summary>Zubehör<small>${f.acc ? esc(f.acc) : 'optional'}</small>${ic('chevD', 18)}</summary><div class="dx"><label class="fl" for="ac">Mit Komma trennen</label><input class="in" id="ac" value="${esc(f.acc)}" placeholder="Akku 18 V, Ladegerät, Koffer" autocomplete="off"></div></details>
     <details class="ex"><summary>Foto<small>${f.photo ? 'eigenes Foto' : f.pick ? 'Herstellerfoto' : 'optional'}</small>${ic('chevD', 18)}</summary><div class="dx"><div class="photo">${f.photo ? `<img src="${f.photo}" alt="Eigenes Foto">` : ''}<label class="btn o s upl">${ic('camera', 18)}${f.photo ? 'Anderes Foto' : 'Foto hinzufügen'}<input type="file" accept="image/*" id="nph"></label>${f.photo ? `<button class="btn o s" data-act2="rmPhoto">Entfernen</button>` : ''}</div></div></details>
     <details class="ex"><summary>Abholort<small>${esc(place(f.place).label)}</small>${ic('chevD', 18)}</summary><div class="dx"><label class="fl" for="pp">Stadtteil (nur ungefähr sichtbar)</label><select class="in" id="pp">${PLACES.map(p => `<option value="${p.id}" ${f.place === p.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div></details>
     <details class="ex"><summary>Sichtbarkeit<small>${f.vis === 'group' ? gn : 'Nur ich'}</small>${ic('chevD', 18)}</summary><div class="dx">
@@ -809,10 +841,11 @@ function openNew() {
       <label class="radio"><input type="radio" name="vis" value="me" ${f.vis === 'me' ? 'checked' : ''}><span><b>Nur ich</b><small>Gespeichert, aber noch nicht im Katalog.</small></span></label></div></details>`;
     if (!f.pick && !f.manual) sugg('');
   };
+  const accList = () => { const base = f.pick ? f.pick.accs : (ACC_GENERIC[f.cat] || []); return base.concat(f.accSel.filter(a => !base.includes(a))); };
   const sugg = q => {
-    const n = norm(q), res = BOSCH.filter(b => !n || norm(b.model).includes(n) || norm(b.order).includes(n) || norm(b.type).includes(n));
-    $('#sg', el).innerHTML = (n ? '' : '<p class="hint" style="margin:10px 12px">Beliebte Bosch-Modelle</p>') + (res.length ? res.map(b => `<button data-pick="${esc(b.model)}"><span class="th"><img src="${b.img}" alt=""></span><span><b>${esc(b.model)}</b><small>${esc(b.type)} · ${esc(b.order)}</small></span></button>`).join('')
-      : `<p class="hint" style="margin:12px">Kein Bosch-Modell gefunden. Die Modellsuche umfasst derzeit nur Bosch – nutze die manuelle Eingabe.</p>`);
+    const n = norm(q), res = MODELS.filter(b => b.brand === f.bsel && (!n || norm(b.model).includes(n) || norm(b.order).includes(n) || norm(b.type).includes(n)));
+    $('#sg', el).innerHTML = (n ? '' : `<p class="hint" style="margin:10px 12px">Beliebte ${f.bsel}-Modelle</p>`) + (res.length ? res.map(b => `<button data-pick="${esc(b.model)}"><span class="th"><img src="${b.img}" alt=""></span><span><b>${esc(b.model)}</b><small>${esc(b.type)} · ${esc(b.order)}</small></span></button>`).join('')
+      : `<p class="hint" style="margin:12px">Kein ${f.bsel}-Modell gefunden. Probier die andere Marke oder nutze die manuelle Eingabe.</p>`);
   };
   const readInputs = () => {
     const g = id => $('#' + id, el);
@@ -827,11 +860,16 @@ function openNew() {
   nf.addEventListener('change', async e => {
     if (e.target.id === 'nph' && e.target.files[0]) { readInputs(); try { f.photo = await shrink(e.target.files[0], 900); } catch (er) { toast('Foto konnte nicht gelesen werden', 'info'); } keepOpen(draw, 'Foto'); return; }
     if (e.target.id === 'pr') { readInputs(); $('#pr', el).value = String(f.price).replace('.', ','); }
+    if (e.target.id === 'mc') { readInputs(); keepOpen(draw); }
   });
   const keepOpen = (fn, which) => { const open = $$('details[open] summary', el).map(x => x.firstChild.textContent); fn(); $$('details', el).forEach(d => { const t = d.querySelector('summary').firstChild.textContent; if (open.includes(t) || t === which) d.open = true; }); };
   nf.addEventListener('click', e => {
     const pk = e.target.closest('[data-pick]');
-    if (pk) { readInputs(); const b = BOSCH.find(x => x.model === pk.dataset.pick); Object.assign(f, {pick:b, manual:false, model:b.model, brand:'Bosch', type:b.type, cat:b.cat, price:b.price, desc:b.desc}); draw(); return; }
+    if (pk) { readInputs(); const b = MODELS.find(x => x.model === pk.dataset.pick); Object.assign(f, {pick:b, manual:false, accSel:[], model:b.model, brand:b.brand, type:b.type, cat:b.cat, price:b.price, desc:b.desc}); draw(); return; }
+    const bs = e.target.closest('[data-bsel]');
+    if (bs) { f.bsel = bs.dataset.bsel; $$('[data-bsel]', el).forEach(x => x.classList.toggle('on', x === bs)); const i = $('#bs', el); i.placeholder = f.bsel + '-Modell oder Artikelnummer'; sugg(i.value); return; }
+    const ab = e.target.closest('[data-acc]');
+    if (ab) { const a = ab.dataset.acc, on = !f.accSel.includes(a); f.accSel = on ? f.accSel.concat(a) : f.accSel.filter(x => x !== a); ab.classList.toggle('on', on); ab.setAttribute('aria-pressed', on); ab.innerHTML = ic(on ? 'check' : 'plus', 16, 2.4) + esc(a); return; }
     const a2 = e.target.closest('[data-act2]')?.dataset.act2;
     if (a2 === 'unpick') { readInputs(); f.pick = null; f.desc = ''; draw(); setTimeout(() => $('#bs', el)?.focus(), 50); }
     if (a2 === 'manual') { readInputs(); f.manual = true; f.pick = null; f.brand = f.brand || ''; draw(); setTimeout(() => $('#mm', el)?.focus(), 50); }
@@ -847,7 +885,7 @@ function openNew() {
     const p = place(f.place);
     run($('#nSave', el), async () => {
       const row = await q(sb.from('listings').insert({group_id:D.gid, owner:D.uid, brand:f.brand || 'Ohne Marke', line:f.pick?.line || null, model:f.model, order_no:f.pick?.order || null,
-        type:f.type || (f.cat === 'Garten' ? 'Gartengerät' : 'Werkzeug'), cat:f.cat, price:f.price, cond:f.cond, descr:f.desc, acc:f.acc.split(',').map(x => x.trim()).filter(Boolean),
+        type:f.type || (f.cat === 'Garten' ? 'Gartengerät' : 'Werkzeug'), cat:f.cat, price:f.price, cond:f.cond, descr:f.desc, acc:[...new Set(f.accSel.concat(f.acc.split(',').map(x => x.trim()).filter(Boolean)))],
         img:f.pick?.img || null, photo:f.photo, place:f.place, lat:p.lat + (Math.random() - .5) * 0.004, lng:p.lng + (Math.random() - .5) * 0.006, vis:f.vis}).select().single());
       s.close(); await reload();
       stacks[tab].push({name:'listing', id:row.id}); render(true);

@@ -391,3 +391,9 @@ details.ex .fl{margin-top:4px}
 .invite .code{display:block;font-size:30px;font-weight:800;letter-spacing:.18em;margin:4px 0 12px;color:var(--green)}
 .invite .btn.o{background:transparent;color:#fff;border-color:#2E5263}
 .link.danger{color:var(--red);display:flex;margin:12px auto 0}
+/* Zubehör zum Antippen */
+.accs{display:flex;flex-wrap:wrap;gap:8px}
+.accb{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 10px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:14px;color:var(--navy)}
+.accb .ic{color:var(--muted)}
+.accb.on{background:var(--green-l);border-color:var(--green)}
+.accb.on .ic{color:var(--green-d)}
