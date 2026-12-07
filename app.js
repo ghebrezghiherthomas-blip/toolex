@@ -1,6 +1,6 @@
 {
 'use strict';
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.2.1';
 /* ================= Helfer ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -63,8 +63,27 @@ const PLACES = [
   {id:'nu-mitte', label:'Neu-Ulm Zentrum', short:'Neu-Ulm', lat:48.3925, lng:10.0110},
   {id:'nu-offenhausen', label:'Neu-Ulm Offenhausen', short:'Offenhausen', lat:48.3880, lng:10.0290},
   {id:'nu-pfuhl', label:'Neu-Ulm Pfuhl', short:'Pfuhl', lat:48.4045, lng:10.0390},
-  {id:'nu-ludwigsfeld', label:'Neu-Ulm Ludwigsfeld', short:'Ludwigsfeld', lat:48.3730, lng:10.0040}
+  {id:'nu-ludwigsfeld', label:'Neu-Ulm Ludwigsfeld', short:'Ludwigsfeld', lat:48.3730, lng:10.0040},
+  {id:'nu-burlafingen', label:'Neu-Ulm Burlafingen', short:'Burlafingen', lat:48.4090, lng:10.0715},
+  {id:'nu-steinheim', label:'Neu-Ulm Steinheim', short:'Steinheim', lat:48.4150, lng:10.0530},
+  {id:'nu-reutti', label:'Neu-Ulm Reutti', short:'Reutti', lat:48.3800, lng:10.0640},
+  {id:'nu-finningen', label:'Neu-Ulm Finningen', short:'Finningen', lat:48.3930, lng:10.0760},
+  {id:'nersingen', label:'Nersingen', short:'Nersingen', lat:48.4270, lng:10.1200},
+  {id:'nersingen-strass', label:'Nersingen Straß', short:'Straß', lat:48.4160, lng:10.1000},
+  {id:'nersingen-leibi', label:'Nersingen Leibi', short:'Leibi', lat:48.4050, lng:10.1050},
+  {id:'nersingen-unterfahlheim', label:'Nersingen Unterfahlheim', short:'Unterfahlheim', lat:48.4370, lng:10.1330},
+  {id:'elchingen', label:'Elchingen', short:'Elchingen', lat:48.4500, lng:10.0850},
+  {id:'thalfingen', label:'Thalfingen', short:'Thalfingen', lat:48.4350, lng:10.0300},
+  {id:'senden', label:'Senden', short:'Senden', lat:48.3270, lng:10.0450},
+  {id:'pfaffenhofen-roth', label:'Pfaffenhofen an der Roth', short:'Pfaffenhofen', lat:48.3560, lng:10.1600},
+  {id:'ulm-jungingen', label:'Ulm-Jungingen', short:'Jungingen', lat:48.4370, lng:9.9960},
+  {id:'ulm-lehr', label:'Ulm-Lehr', short:'Lehr', lat:48.4420, lng:9.9680},
+  {id:'ulm-einsingen', label:'Ulm-Einsingen', short:'Einsingen', lat:48.3620, lng:9.9260},
+  {id:'blaustein', label:'Blaustein', short:'Blaustein', lat:48.4170, lng:9.9170},
+  {id:'langenau', label:'Langenau', short:'Langenau', lat:48.4970, lng:10.1200},
+  {id:'illerkirchberg', label:'Illerkirchberg', short:'Illerkirchberg', lat:48.3200, lng:9.9970}
 ];
+const fold = t => t.toLowerCase().replace(/ß/g, 'ss').replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/[\s-]+/g, ' ');
 const place = id => PLACES.find(p => p.id === id) || PLACES[0];
 
 const COLORS = ['#0E5A70', '#1E9E55', '#7A4E0E', '#6B3FA0', '#B23A48', '#2D6A8F', '#9C5B00', '#3F7D5C'];
@@ -706,7 +725,7 @@ function openLocation(gpsFirst) {
   const s = sheet('Ausgangspunkt', body);
   const draw = () => {
     const q = $('#ps', s.el).value.trim().toLowerCase();
-    $('#pl', s.el).innerHTML = PLACES.filter(p => !q || p.label.toLowerCase().includes(q)).map(p =>
+    $('#pl', s.el).innerHTML = PLACES.filter(p => !q || fold(p.label).includes(fold(q))).map(p =>
       `<button data-place="${p.id}" class="${S.start.src === 'manual' && S.start.id === p.id ? 'on' : ''}">${ic('pin', 20)}${esc(p.label)}${S.start.src === 'manual' && S.start.id === p.id ? `<small>gewählt</small>` : ''}</button>`).join('') || '<p class="psub">Kein Ort gefunden.</p>';
   };
   draw();
