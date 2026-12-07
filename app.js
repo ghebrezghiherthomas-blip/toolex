@@ -1,5 +1,6 @@
 {
 'use strict';
+const APP_VERSION = '1.2.0';
 /* ================= Helfer ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -452,7 +453,7 @@ function viewMe() {
   <button class="setrow" data-act="location">${ic(S.start.src === 'gps' ? 'gps' : 'pin', 22)}<span class="tx"><b>Ausgangspunkt</b><small>${esc(S.start.label)} – für Entfernungen und Umkreissuche</small></span>${ic('chevR', 18)}</button>
   <button class="setrow" data-act="group">${ic('users', 22)}<span class="tx"><b>Gruppe Werkstattfreunde</b><small>6 Mitglieder</small></span>${ic('chevR', 18)}</button>
   <button class="setrow" data-act="reset">${ic('refresh', 22)}<span class="tx"><b>Beispieldaten wiederherstellen</b><small>Eigene Angebote und Anfragen auf diesem Gerät löschen</small></span>${ic('chevR', 18)}</button>
-  <div class="foot">${WORDMARK}<span>Daten bleiben auf diesem Gerät gespeichert</span></div>`;
+  <div class="foot">${WORDMARK}<span>Daten bleiben auf diesem Gerät gespeichert</span><span>Version ${APP_VERSION}</span><button class="link" data-act="checkUpdate">${ic('refresh', 16)}Nach Update suchen</button></div>`;
 }
 
 /* ================= Overlays ================= */
@@ -773,6 +774,8 @@ function doAct(a, d) {
     case 'proto': return openProto(d.id, d.kind);
     case 'delListing': return delListing(d.id);
     case 'editName': return editName();
+    case 'checkUpdate': return checkUpdate(true);
+    case 'doUpdate': return doUpdate(d.v);
     case 'reset': return ask('Beispieldaten wiederherstellen?', 'Deine eigenen Angebote, Anfragen und Protokolle auf diesem Gerät werden gelöscht.', 'Wiederherstellen', true, () => { S = fresh(); save(); for (const k in stacks) stacks[k] = []; tab = 'home'; ui.q = ''; ui.cat = 'Alle'; render(true); toast('Beispieldaten wiederhergestellt', 'refresh'); });
   }
 }
@@ -819,4 +822,29 @@ S.requests.forEach(r => delete r.timer);
 save();
 render(true);
 scheduleAuto();
+
+/* Update-Prüfung: vergleicht die laufende Version mit version.json auf dem Server */
+let updBanner = null;
+async function checkUpdate(manual) {
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'});
+    if (!r.ok) throw new Error();
+    const v = String((await r.json()).version || '');
+    if (v && v !== APP_VERSION) showUpdate(v);
+    else if (manual) toast('Du hast die neueste Version (' + APP_VERSION + ')');
+  } catch (e) { if (manual) toast('Keine Verbindung – später erneut versuchen', 'info'); }
+}
+function showUpdate(v) {
+  if (updBanner) return;
+  updBanner = document.createElement('div');
+  updBanner.className = 'upd';
+  updBanner.innerHTML = `<span>${ic('refresh', 18)}<b>Neue Version ${esc(v)}</b></span><button class="btn g s" data-act="doUpdate" data-v="${esc(v)}">Aktualisieren</button>`;
+  document.body.append(updBanner);
+}
+function doUpdate(v) {
+  const u = new URL(location.href); u.searchParams.set('v', v); u.hash = '';
+  location.replace(u.toString());
+}
+checkUpdate(false);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(false); });
 }

@@ -351,5 +351,9 @@ details.ex .fl{margin-top:4px}
 #toast.up{bottom:calc(var(--tabb) + var(--tabh) + 108px)}
 #toast .ic{color:var(--green)}
 
+
+.upd{position:fixed;z-index:90;left:50%;transform:translateX(-50%);top:calc(var(--st) + 10px);width:min(calc(100% - 24px),406px);background:var(--navy);color:#fff;border-radius:18px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 12px 28px rgba(7,31,44,.3)}
+.upd span{display:flex;align-items:center;gap:8px;font-size:14.5px}
+.upd .ic{color:var(--green)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (min-width:600px){html,body{background:#DCE6E0}}
