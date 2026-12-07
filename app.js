@@ -1,6 +1,6 @@
 {
 'use strict';
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.5.0';
 /* ================= Helfer ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -41,6 +41,7 @@ const I = {
   box:'<path d="M3.5 8 12 4l8.5 4v8L12 20l-8.5-4z"/><path d="M3.5 8 12 12l8.5-4M12 12v8"/>',
   lock:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
   edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
   tool:'<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5"/><path d="M14.5 6.5 17 4l3 3-2.5 2.5"/>',
   refresh:'<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
   drop:'<path d="M12 3.5s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z"/>',
@@ -325,14 +326,14 @@ function save() {
 /* ================= Server (Supabase) ================= */
 const CFG = window.TOOLEX || {};
 const sb = CFG.url && CFG.key && window.supabase ? window.supabase.createClient(CFG.url, CFG.key, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, flowType:'implicit', storageKey:'toolex.auth'}}) : null;
-const D = {ready:false, err:null, uid:null, email:'', profile:null, groups:[], gid:null, members:[], profiles:{}, listings:[], mine:[], requests:[], busy:[]};
+const D = {ready:false, err:null, uid:null, email:'', profile:null, groups:[], gid:null, members:[], profiles:{}, listings:[], pub:[], mine:[], requests:[], busy:[]};
 const auth = {step:'email', email:''};
 const q = async p => { const {data, error} = await p; if (error) throw error; return data; };
 const grp = () => D.groups.find(g => g.id === D.gid);
 const membersOf = gid => D.members.filter(m => m.group_id === gid);
 
 const mapL = x => ({id:x.id, gid:x.group_id, ownerId:x.owner, owner:x.owner === D.uid ? 'me' : x.owner, brand:x.brand, line:x.line, model:x.model, order:x.order_no,
-  type:x.type, cat:x.cat, price:+x.price, cond:x.cond, desc:x.descr, acc:x.acc || [], img:x.img, photo:x.photo, place:x.place, lat:x.lat, lng:x.lng, vis:x.vis, created:Date.parse(x.created_at)});
+  type:x.type, cat:x.cat, price:+x.price, cond:x.cond, desc:x.descr, acc:x.acc || [], img:x.img, photo:x.photo, place:x.place, lat:x.lat, lng:x.lng, vis:x.vis, pub:!!x.pub, pricePub:x.price_pub != null ? +x.price_pub : null, created:Date.parse(x.created_at)});
 const mapR = x => {
   const out = x.renter === D.uid;
   return {id:x.id, gid:x.group_id, listingId:x.listing_id, dir:out ? 'out' : 'in', from:out ? 'me' : x.renter, start:x.start_date, end:x.end_date,
@@ -363,6 +364,15 @@ async function reload() {
     ]);
     D.listings = ls.map(mapL); D.busy = busy;
   } else { D.listings = []; D.busy = []; }
+  /* Öffentliche Angebote aus Gruppen, in denen ich nicht Mitglied bin */
+  try {
+    const [pl, pb] = await Promise.all([
+      q(sb.from('listings').select('*').eq('pub', true).eq('vis', 'group').neq('owner', D.uid).order('created_at', {ascending:false}).limit(300)),
+      q(sb.rpc('public_busy'))
+    ]);
+    D.pub = pl.filter(x => !groups.some(g => g.id === x.group_id)).map(l => Object.assign(mapL(l), {ext:true}));
+    D.busy = D.busy.concat(pb.filter(b => D.pub.some(l => l.id === b.listing_id)));
+  } catch (e) { D.pub = []; }
 }
 async function ensureProfile() {
   let p = await q(sb.from('profiles').select('*').eq('id', D.uid).maybeSingle());
@@ -389,8 +399,12 @@ async function run(btn, fn) {
 }
 
 const listings = () => D.listings;
-const visible = () => D.listings.filter(l => l.owner !== 'me' || l.vis === 'group');
-const getL = id => D.listings.find(l => l.id === id) || D.mine.find(l => l.id === id);
+const visible = () => D.listings.filter(l => l.owner !== 'me' || l.vis === 'group').concat(D.pub);
+const getL = id => D.listings.find(l => l.id === id) || D.mine.find(l => l.id === id) || D.pub.find(l => l.id === id);
+/* Mitglieder der Gruppe zahlen den Gruppenpreis, alle anderen den Preis für alle */
+const isMember = gid => D.groups.some(g => g.id === gid);
+const priceOf = l => isMember(l.gid) ? l.price : (l.pricePub ?? l.price);
+const pubTag = l => l.ext ? `<span class="pubt">${ic('globe', 12, 2.2)}Öffentlich</span>` : '';
 function person(id) {
   if (id === 'me' || id === D.uid) return {id:'me', name:D.profile?.name || 'Du', place:D.profile?.place || 'ulm-mitte', color:'#071F2C', since:sinceOf(D.profile?.created_at)};
   const p = D.profiles[id];
@@ -481,7 +495,7 @@ function card(l) {
   return `<article class="card" data-open="listing:${esc(l.id)}" role="button" tabindex="0" aria-label="${esc(l.model)} ansehen">
     <div class="ph">${photoBox(l)}${l.owner === 'me' ? '<span class="mine">Dein Angebot</span>' : `<span class="dist">${ic('pin', 12, 2.2)}${fmtKm(dist(l))}</span>`}</div>
     <div class="cb"><h3>${esc(l.model)}</h3><p class="ty">${esc(l.brand)} · ${esc(l.type)}</p>
-      <div class="prow"><span class="price">${eur(l.price)}<span> /Tag</span></span></div>
+      <div class="prow"><span class="price">${eur(priceOf(l))}<span> /Tag</span></span>${pubTag(l)}</div>${l.owner === 'me' && l.pub ? `<p class="ty" style="margin-top:2px">Für alle: ${eur(l.pricePub)}/Tag</p>` : ''}
       ${availHtml(l.id)}
       <button class="owner" data-open="profile:${p.id}" aria-label="Profil von ${esc(p.name)}">${avatar(p)}<span><b>${esc(shortName(p.name))}</b><small>${esc(place(p.place).short)}</small></span></button>
     </div></article>`;
@@ -512,7 +526,7 @@ function viewHome() {
   <div class="chips" id="cats">${CATS.map(c => `<button class="chip ${ui.cat === c ? 'on' : ''}" data-cat="${c}">${catIc(c)}${c}</button>`).join('')}</div>
   <div id="homeTop" ${ui.q ? 'hidden' : ''}>
     ${feat ? `<button class="feat" data-open="listing:${esc(feat.id)}">
-      <div class="ft"><span class="tag">${ic('spark', 14)}Neu in der Gruppe</span><h3>${esc(feat.model)}</h3><p>${esc(feat.brand)} · ${eur(feat.price)}/Tag · von ${esc(firstName(person(feat.owner).name))}</p><span class="go">Ansehen ${ic('chevR', 16, 2.4)}</span></div>
+      <div class="ft"><span class="tag">${ic('spark', 14)}Neu in der Gruppe</span><h3>${esc(feat.model)}</h3><p>${esc(feat.brand)} · ${eur(priceOf(feat))}/Tag · von ${esc(firstName(person(feat.owner).name))}</p><span class="go">Ansehen ${ic('chevR', 16, 2.4)}</span></div>
       <div class="fi"><img src="${esc(feat.photo || feat.img)}" alt="${esc(feat.model)}"></div>
     </button>` : `<div class="empty"><b>Noch keine Angebote von anderen</b>Lade Freunde in „${esc(grp()?.name || 'deine Gruppe')}“ ein – tippe oben auf den Gruppennamen.<br><button class="btn n s" style="margin-top:12px" data-act="group">${ic('users', 18)}Freunde einladen</button></div>`}
     <h2 class="h2">Laufende Mieten <small>${rents.length ? plural(rents.length, 'Miete', 'Mieten') : ''}</small></h2>
@@ -533,7 +547,7 @@ function homeGrid() {
   const q = ui.q.trim().toLowerCase().replace(/\s+/g, ' ');
   const items = visible().filter(l => (ui.cat === 'Alle' || l.cat === ui.cat) &&
     (!q || `${l.brand} ${l.model} ${l.type} ${l.cat} ${person(l.owner).name}`.toLowerCase().includes(q))).sort((a, b) => dist(a) - dist(b));
-  $('#gridTitle').innerHTML = `${q ? 'Suchergebnisse' : 'Angebote in der Gruppe'} <small>${plural(items.length, 'Angebot', 'Angebote')}</small>`;
+  $('#gridTitle').innerHTML = `${q ? 'Suchergebnisse' : D.pub.length ? 'Angebote in der Gruppe und öffentlich' : 'Angebote in der Gruppe'} <small>${plural(items.length, 'Angebot', 'Angebote')}</small>`;
   $('#grid').innerHTML = items.length ? items.map(card).join('') : `<div class="empty" style="grid-column:1/-1"><b>Nichts gefunden</b>Versuch es mit einem anderen Begriff oder einer anderen Kategorie.</div>`;
   const ht = $('#homeTop'); if (ht) ht.hidden = !!q;
 }
@@ -634,8 +648,8 @@ function mountListing(id) {
   const l = getL(id); if (!l) return;
   const bb = $('#bookbar'), mine = l.owner === 'me';
   bb.innerHTML = mine
-    ? `<div class="bp"><b>${eur(l.price)}</b><span> /Tag</span><small>${l.vis === 'group' ? 'Sichtbar für ' + esc(D.groups.find(g => g.id === l.gid)?.name || 'die Gruppe') : 'Nur für dich sichtbar'}</small></div><button class="btn r" data-act="delListing" data-id="${esc(l.id)}">${ic('trash', 18)}Löschen</button>`
-    : `<div class="bp"><b>${eur(l.price)}</b><span> /Tag</span><small>+ 10 % Gebühr</small></div><button class="btn g" data-act="book" data-id="${esc(l.id)}">${ic('cal', 18)}Zeitraum wählen</button>`;
+    ? `<div class="bp"><b>${eur(l.price)}</b><span> /Tag</span><small>${l.vis !== 'group' ? 'Nur für dich sichtbar' : l.pub ? `Für alle: ${eur(l.pricePub)}/Tag` : 'Sichtbar für ' + esc(D.groups.find(g => g.id === l.gid)?.name || 'die Gruppe')}</small></div><button class="btn o" data-act="editPrices" data-id="${esc(l.id)}">${ic('edit', 18)}Preise ändern</button>`
+    : `<div class="bp"><b>${eur(priceOf(l))}</b><span> /Tag</span><small>${l.ext ? 'Preis für Nicht-Mitglieder · ' : ''}+ 10 % Gebühr</small></div><button class="btn g" data-act="book" data-id="${esc(l.id)}">${ic('cal', 18)}Zeitraum wählen</button>`;
   bb.hidden = false; $('#view').classList.add('has-bar');
 }
 
@@ -731,7 +745,7 @@ function viewMe() {
   <div class="prof">${avatar(me, 'l')}<span><b>${esc(me.name)}</b><small>${esc(place(me.place).short)} · ${plural(D.groups.length, 'Gruppe', 'Gruppen')}</small></span><button class="btn o s" data-act="editName" style="background:transparent;color:#fff;border-color:#2E5263">${ic('edit', 16)}Ändern</button></div>
   <div class="stats"><div><b>${D.mine.length}</b><small>Angebote</small></div><div><b>${lent}</b><small>Ausgeliehen</small></div><div><b>${D.requests.filter(r => r.dir === 'in').length}</b><small>Anfragen</small></div></div>
   <h2 class="h2">Meine Angebote <small>${D.mine.length ? plural(D.mine.length, 'Angebot', 'Angebote') : ''}</small></h2>
-  ${D.mine.length ? D.mine.map(l => `<div class="li"><span class="th">${photoBox(l)}</span><button class="tx" data-open="listing:${esc(l.id)}"><b>${esc(l.model)}</b><small>${eur(l.price)}/Tag · ${l.vis === 'group' ? (multi ? esc(gname(l.gid)) : 'sichtbar') : 'nur für dich'} · ${esc(l.cond)}</small></button><button class="ib m" data-open="listing:${esc(l.id)}" aria-label="${esc(l.model)} öffnen">${ic('chevR', 20)}</button><button class="ib r" data-act="delListing" data-id="${esc(l.id)}" aria-label="${esc(l.model)} löschen">${ic('trash', 20)}</button></div>`).join('')
+  ${D.mine.length ? D.mine.map(l => `<div class="li"><span class="th">${photoBox(l)}</span><button class="tx" data-open="listing:${esc(l.id)}"><b>${esc(l.model)}</b><small>${eur(l.price)}/Tag${l.pub && l.vis === 'group' ? ` · für alle ${eur(l.pricePub)}` : ''} · ${l.vis === 'group' ? (multi ? esc(gname(l.gid)) : 'sichtbar') : 'nur für dich'} · ${esc(l.cond)}</small></button><button class="ib m" data-open="listing:${esc(l.id)}" aria-label="${esc(l.model)} öffnen">${ic('chevR', 20)}</button><button class="ib r" data-act="delListing" data-id="${esc(l.id)}" aria-label="${esc(l.model)} löschen">${ic('trash', 20)}</button></div>`).join('')
     : `<div class="empty"><b>Du verleihst noch nichts</b>Tipp auf den grünen Button und stell dein erstes Werkzeug ein.<br><button class="btn g s" style="margin-top:12px" data-act="newListing">${ic('plus', 18)}Werkzeug einstellen</button></div>`}
   <h2 class="h2">Einstellungen</h2>
   <button class="setrow" data-act="group">${ic('users', 22)}<span class="tx"><b>Gruppen</b><small>${esc(D.groups.map(g => g.name).join(', '))} – wechseln, einladen, beitreten</small></span>${ic('chevR', 18)}</button>
@@ -904,7 +918,7 @@ function requestGps(s) {
 function openBooking(id) {
   const l = getL(id), booked = bookedSet(id), t0 = today();
   let m = new Date(t0.getFullYear(), t0.getMonth(), 1), a = null, b = null, ins = false;
-  const s = sheet('Zeitraum wählen', `<p class="psub" style="margin:0 0 4px">${esc(l.brand)} ${esc(l.model)} · ${eur(l.price)}/Tag</p><div id="calw"></div>
+  const s = sheet('Zeitraum wählen', `<p class="psub" style="margin:0 0 4px">${esc(l.brand)} ${esc(l.model)} · ${eur(priceOf(l))}/Tag${l.ext ? ' (Preis für alle)' : ''}</p><div id="calw"></div>
     <div class="calleg"><span><i style="background:var(--navy)"></i>Gewählt</span><span><i style="background:repeating-linear-gradient(135deg,#FBE3DE 0 3px,#fff 3px 6px);border:1px solid #F3C4BA"></i>Belegt</span><span><i style="background:#fff;border:1px solid var(--line)"></i>Frei</span></div>
     <div class="bill" id="bill"></div>
     <label class="ins"><input type="checkbox" id="ins"><span><b>Versicherungsvormerkung (+ 2 € pro Tag)</b><small>Beispielaufschlag. Das ist nur eine Vormerkung – dadurch entsteht <strong>kein Versicherungsschutz</strong>.</small></span></label>
@@ -923,9 +937,9 @@ function openBooking(id) {
     const canPrev = m > new Date(t0.getFullYear(), t0.getMonth(), 1), canNext = m < new Date(t0.getFullYear(), t0.getMonth() + 5, 1);
     $('#calw', el).innerHTML = `<div class="calh"><button data-m="-1" ${canPrev ? '' : 'disabled'} aria-label="Voriger Monat">${ic('chevL', 20)}</button><b>${MON[mo]} ${y}</b><button data-m="1" ${canNext ? '' : 'disabled'} aria-label="Nächster Monat">${ic('chevR', 20)}</button></div><div class="cal">${cells}</div>`;
     const days = a ? nDays(a, end) : 0;
-    $('#bill', el).innerHTML = a ? `<div class="kv"><span>Zeitraum</span><b>${fmtD(a)}${end !== a ? ' – ' + fmtD(end) : ''}</b></div>${bill(days, l.price, ins)}`
+    $('#bill', el).innerHTML = a ? `<div class="kv"><span>Zeitraum</span><b>${fmtD(a)}${end !== a ? ' – ' + fmtD(end) : ''}</b></div>${bill(days, priceOf(l), ins)}`
       : `<p class="hint" style="margin:6px 0">${ic('cal', 16)}<span>Tippe auf den ersten und den letzten Miettag. Ein einzelner Tipp wählt einen Tag.</span></p>`;
-    const btn = $('#saveReq', el); btn.disabled = !a; btn.textContent = a ? `Anfrage speichern · ${eur(r2(days * l.price * 1.1 + (ins ? days * 2 : 0)))}` : 'Anfrage speichern';
+    const btn = $('#saveReq', el); btn.disabled = !a; btn.textContent = a ? `Anfrage speichern · ${eur(r2(days * priceOf(l) * 1.1 + (ins ? days * 2 : 0)))}` : 'Anfrage speichern';
   };
   const freeBetween = (x, y) => { for (let d = parse(x); d <= parse(y); d = addD(d, 1)) if (booked.has(ymd(d))) return false; return true; };
   el.addEventListener('click', e => {
@@ -942,10 +956,10 @@ function openBooking(id) {
   $('#ins', el).addEventListener('change', e => { ins = e.target.checked; drawCal(); });
   $('#saveReq', s.el).addEventListener('click', e => {
     if (!a) return;
-    const end = b || a, days = nDays(a, end), rent = r2(days * l.price), fee = r2(rent * 0.1), insAmt = ins ? days * 2 : 0;
+    const end = b || a, days = nDays(a, end), rent = r2(days * priceOf(l)), fee = r2(rent * 0.1), insAmt = ins ? days * 2 : 0;
     run(e.currentTarget, async () => {
       const row = await q(sb.from('bookings').insert({group_id:l.gid, listing_id:id, renter:D.uid, owner:l.ownerId, start_date:a, end_date:end,
-        days, price:l.price, rent, fee, ins_amt:insAmt, total:r2(rent + fee + insAmt), snap:{model:l.model, brand:l.brand, img:l.img || null, photo:l.photo || null}}).select().single());
+        days, price:priceOf(l), rent, fee, ins_amt:insAmt, total:r2(rent + fee + insAmt), snap:{model:l.model, brand:l.brand, img:l.img || null, photo:l.photo || null}}).select().single());
       s.close(); await reload();
       toast(`Anfrage an ${firstName(person(l.owner).name)} gesendet`);
       tab = 'requests'; ui.reqSeg = 'out'; stacks.requests = [{name:'request', id:row.id}]; render(true);
@@ -1006,8 +1020,39 @@ function shrink(file, max) {
 
 /* Werkzeug einstellen */
 const norm = s => s.toLowerCase().replace(/[\s.\-\/]/g, '');
+/* Zweiter Preis: Angebot auch für alle außerhalb der Gruppe */
+const pubDefault = p => Math.min(99, Math.max(p, Math.round(p * 1.5 * 2) / 2));
+function pubBlock(f) {
+  return `<label class="pubsw"><input type="checkbox" id="pubOn" ${f.pub ? 'checked' : ''}><span><b>Auch für alle anderen anbieten</b><small>Leute außerhalb deiner Gruppe sehen das Gerät und können es zu einem eigenen Preis anfragen. Den genauen Treffpunkt sehen sie erst, wenn du bestätigst.</small></span></label>
+    ${f.pub ? `<span class="fl">Preis für alle anderen</span><div class="stepper"><button data-pp="-0.5" aria-label="Preis für alle senken">${ic('minus', 20)}</button><input id="prp" inputmode="decimal" value="${String(f.pricePub).replace('.', ',')}" aria-label="Tagespreis für alle in Euro"><span>€ /Tag</span><button data-pp="0.5" aria-label="Preis für alle erhöhen">${ic('plus', 20)}</button></div>` : ''}`;
+}
+function readPub(f, el) {
+  const on = $('#pubOn', el); if (on) { if (on.checked && f.pricePub == null) f.pricePub = pubDefault(f.price); f.pub = on.checked; }
+  const v = parseFloat(($('#prp', el)?.value || '').replace(',', '.')); if (!isNaN(v)) f.pricePub = Math.max(0.5, Math.min(99, Math.round(v * 2) / 2));
+}
+function editPrices(id) {
+  const l = getL(id); if (!l) return;
+  const f = {price:l.price, pub:l.pub, pricePub:l.pricePub};
+  const s = sheet('Preise ändern', `<p class="psub" style="margin:0 0 6px">${esc(l.brand)} ${esc(l.model)}</p><div id="pf2"></div>
+    <p class="hint">${ic('info', 16)}<span>Neue Preise gelten für neue Anfragen. Bestehende Anfragen behalten ihren Preis.</span></p>`,
+    `<button class="btn g w" id="pfOk">${ic('check', 18)}Speichern</button>`);
+  const el = s.el, box = $('#pf2', el);
+  const read = () => { const v = parseFloat(($('#pr2', el)?.value || '').replace(',', '.')); if (!isNaN(v)) f.price = Math.max(0.5, Math.min(99, Math.round(v * 2) / 2)); readPub(f, el); };
+  const draw = () => { box.innerHTML = `<span class="fl">Preis für deine Gruppe</span><div class="stepper"><button data-p="-0.5" aria-label="Preis senken">${ic('minus', 20)}</button><input id="pr2" inputmode="decimal" value="${String(f.price).replace('.', ',')}" aria-label="Tagespreis in Euro"><span>€ /Tag</span><button data-p="0.5" aria-label="Preis erhöhen">${ic('plus', 20)}</button></div>`
+    + (l.vis === 'group' ? pubBlock(f) : `<p class="hint">${ic('lock', 16)}<span>Das Angebot ist nur für dich sichtbar.</span></p>`); };
+  box.addEventListener('change', e => { read(); if (e.target.id === 'pubOn') draw(); else draw(); });
+  box.addEventListener('click', e => {
+    const p = e.target.closest('[data-p]'); if (p) { read(); f.price = Math.max(0.5, Math.min(99, f.price + +p.dataset.p)); draw(); }
+    const pp = e.target.closest('[data-pp]'); if (pp) { read(); f.pricePub = Math.max(0.5, Math.min(99, f.pricePub + +pp.dataset.pp)); draw(); }
+  });
+  $('#pfOk', el).addEventListener('click', e => { read(); run(e.currentTarget, async () => {
+    await q(sb.from('listings').update({price:f.price, pub:f.pub && l.vis === 'group', price_pub:f.pub ? f.pricePub : l.pricePub}).eq('id', l.id));
+    s.close(); await reload(); render(); toast('Preise gespeichert');
+  }); });
+  draw();
+}
 function openNew() {
-  const f = {pick:null, manual:false, bsel:null, accSel:[], model:'', brand:'', type:'', cat:'Elektrowerkzeug', cond:'Sehr gut', price:5, desc:'', acc:'', photo:null, place:person('me').place, vis:'group'};
+  const f = {pick:null, manual:false, bsel:null, accSel:[], model:'', brand:'', type:'', cat:'Elektrowerkzeug', cond:'Sehr gut', price:5, pub:false, pricePub:null, desc:'', acc:'', photo:null, place:person('me').place, vis:'group'};
   const gn = esc(grp()?.name || 'Gruppe');
   const s = sheet('Werkzeug einstellen', `<div id="nf"></div>`, `<button class="btn g w" id="nSave">${ic('check', 18)}Angebot speichern</button>`, true);
   const el = s.el, nf = $('#nf', el);
@@ -1032,8 +1077,9 @@ function openNew() {
     $('#nSave', el).hidden = !ready;
     nf.innerHTML = head() + (ready ? `
     <span class="fl">Zustand</span><div class="opts">${['Neuwertig', 'Sehr gut', 'Gut', 'Gebrauchsspuren'].map(c => `<button class="opt ${f.cond === c ? 'on' : ''}" data-cond="${c}">${c}</button>`).join('')}</div>
-    <span class="fl">Tagespreis${f.pick ? ` <span style="color:var(--muted);font-weight:600">· Vorschlag ${eur(f.pick.price)}</span>` : ''}</span>
+    <span class="fl">Preis für deine Gruppe${f.pick ? ` <span style="color:var(--muted);font-weight:600">· Vorschlag ${eur(f.pick.price)}</span>` : ''}</span>
     <div class="stepper"><button data-p="-0.5" aria-label="Preis senken">${ic('minus', 20)}</button><input id="pr" inputmode="decimal" value="${String(f.price).replace('.', ',')}" aria-label="Tagespreis in Euro"><span>€ /Tag</span><button data-p="0.5" aria-label="Preis erhöhen">${ic('plus', 20)}</button></div>
+    ${pubBlock(f)}
     <span class="fl">Zubehör <span style="color:var(--muted);font-weight:600">· tippe an, was dabei ist</span></span>
     <div class="accs">${accList().map(a => { const on = f.accSel.includes(a); return `<button class="accb ${on ? 'on' : ''}" data-acc="${esc(a)}" aria-pressed="${on}">${ic(on ? 'check' : 'plus', 16, 2.4)}${esc(a)}</button>`; }).join('')}</div>
     <input class="in" id="ac" value="${esc(f.acc)}" placeholder="Weiteres Zubehör, mit Komma trennen" autocomplete="off" style="margin-top:8px">
@@ -1060,12 +1106,15 @@ function openNew() {
     if (g('pp')) f.place = g('pp').value;
     const v = $('input[name=vis]:checked', el); if (v) f.vis = v.value;
     const p = parseFloat((g('pr')?.value || '').replace(',', '.')); if (!isNaN(p)) f.price = Math.max(0.5, Math.min(99, Math.round(p * 2) / 2));
+    readPub(f, el);
   };
   nf.addEventListener('input', e => { if (e.target.id === 'bs') sugg(e.target.value); });
   nf.addEventListener('change', async e => {
     if (e.target.id === 'nph' && e.target.files[0]) { readInputs(); try { f.photo = await shrink(e.target.files[0], 900); } catch (er) { toast('Foto konnte nicht gelesen werden', 'info'); } keepOpen(draw, 'Foto'); return; }
     if (e.target.id === 'pr') { readInputs(); $('#pr', el).value = String(f.price).replace('.', ','); }
     if (e.target.id === 'mc') { readInputs(); keepOpen(draw); }
+    if (e.target.id === 'pubOn') { readInputs(); keepOpen(draw); }
+    if (e.target.id === 'prp') { readInputs(); $('#prp', el).value = String(f.pricePub).replace('.', ','); }
   });
   const keepOpen = (fn, which) => { const open = $$('details[open] summary', el).map(x => x.firstChild.textContent); fn(); $$('details', el).forEach(d => { const t = d.querySelector('summary').firstChild.textContent; if (open.includes(t) || t === which) d.open = true; }); };
   nf.addEventListener('click', e => {
@@ -1082,6 +1131,7 @@ function openNew() {
     if (a2 === 'rmPhoto') { readInputs(); f.photo = null; keepOpen(draw, 'Foto'); }
     const c = e.target.closest('[data-cond]'); if (c) { f.cond = c.dataset.cond; $$('[data-cond]', el).forEach(b => b.classList.toggle('on', b === c)); }
     const p = e.target.closest('[data-p]'); if (p) { readInputs(); f.price = Math.max(0.5, Math.min(99, f.price + +p.dataset.p)); $('#pr', el).value = String(f.price).replace('.', ','); }
+    const pp = e.target.closest('[data-pp]'); if (pp) { readInputs(); f.pricePub = Math.max(0.5, Math.min(99, f.pricePub + +pp.dataset.pp)); $('#prp', el).value = String(f.pricePub).replace('.', ','); }
     if (e.target.closest('details.ex summary')) setTimeout(() => { readInputs(); }, 0);
   });
   $('#nSave', el).addEventListener('click', () => {
@@ -1091,10 +1141,11 @@ function openNew() {
     run($('#nSave', el), async () => {
       const row = await q(sb.from('listings').insert({group_id:D.gid, owner:D.uid, brand:f.brand || 'Ohne Marke', line:f.pick?.line || null, model:f.model, order_no:f.pick?.order || null,
         type:f.type || (f.cat === 'Garten' ? 'Gartengerät' : 'Werkzeug'), cat:f.cat, price:f.price, cond:f.cond, descr:f.desc, acc:[...new Set(f.accSel.concat(f.acc.split(',').map(x => x.trim()).filter(Boolean)))],
-        img:f.pick?.img || null, photo:f.photo, place:f.place, lat:p.lat + (Math.random() - .5) * 0.004, lng:p.lng + (Math.random() - .5) * 0.006, vis:f.vis}).select().single());
+        img:f.pick?.img || null, photo:f.photo, place:f.place, lat:p.lat + (Math.random() - .5) * 0.004, lng:p.lng + (Math.random() - .5) * 0.006, vis:f.vis,
+        pub:f.pub && f.vis === 'group', price_pub:f.pub ? f.pricePub : null}).select().single());
       s.close(); await reload();
       stacks[tab].push({name:'listing', id:row.id}); render(true);
-      toast(f.vis === 'group' ? `Angebot ist jetzt für ${grp()?.name || 'die Gruppe'} sichtbar` : 'Angebot gespeichert (nur für dich)');
+      toast(f.vis !== 'group' ? 'Angebot gespeichert (nur für dich)' : f.pub ? 'Angebot ist für deine Gruppe und alle anderen sichtbar' : `Angebot ist jetzt für ${grp()?.name || 'die Gruppe'} sichtbar`);
     });
   });
   draw();
@@ -1148,6 +1199,7 @@ function doAct(a, d, btn) {
     case 'extDecline': return ask('Verlängerung ablehnen?', `${person(r.from).name} muss das Werkzeug wie geplant am ${fmtD(r.end)} zurückgeben.`, 'Ablehnen', true, () => setExt(r, {ext_end:null}, 'Verlängerung abgelehnt', 'x'));
     case 'extAccept': return setExt(r, {end_date:r.extEnd}, 'Verlängerung angenommen');
     case 'delListing': return delListing(d.id);
+    case 'editPrices': return editPrices(d.id);
     case 'editName': return editName();
     case 'checkUpdate': return checkUpdate(true);
     case 'doUpdate': return doUpdate(d.v);

@@ -417,3 +417,11 @@ details.ex .fl{margin-top:4px}
 .box.ext{border:1.5px solid #F2C46B;background:#FFF9EC}
 .donet{display:flex;align-items:center;gap:6px;margin:0 0 12px;padding:8px 12px;border-radius:999px;background:var(--mint);color:var(--navy);font-size:13px;font-weight:700}
 .donet:active{transform:scale(.98)}
+/* 2.5: öffentliche Angebote, zweiter Preis */
+.pubt{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 7px;border-radius:999px;background:#E6F0FA;color:#1F4E79;font-size:10.5px;font-weight:800;white-space:nowrap}
+.pubsw{display:flex;gap:12px;align-items:flex-start;background:var(--mint);border-radius:16px;padding:12px 14px;margin-top:12px;cursor:pointer}
+.pubsw input{width:22px;height:22px;accent-color:var(--green-d);margin:2px 0 0;flex:none}
+.pubsw b{display:block;font-size:14.5px}
+.pubsw small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4;margin-top:2px}
+#bookbar .bp{flex:1;min-width:0}
+#bookbar .ib.r{flex:none}
