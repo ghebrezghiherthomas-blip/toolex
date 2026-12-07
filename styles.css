@@ -404,9 +404,7 @@ details.ex .fl{margin-top:4px}
 .brandt b{font-size:15px;margin-top:-4px}
 .brandt:active{transform:scale(.98)}
 .brandt.other{border-style:dashed}
-.blogo{display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 14px;border-radius:8px;font-family:Arial,Helvetica,sans-serif;font-weight:900;font-size:20px;letter-spacing:.02em;color:var(--navy)}
-.blogo.sm{height:32px;font-size:16px;padding:0 10px}
-.b-bosch{color:#E20015;letter-spacing:.06em}
-.b-gardena{background:#00A0B0;color:#fff;font-style:italic;border-radius:6px}
-.b-kaercher{background:#FFED00;color:#1A1A1A;border-radius:4px}
+.blogo{display:inline-flex;align-items:center;justify-content:center;height:40px;color:var(--navy)}
+.blogo img{display:block;height:100%;width:auto;max-width:130px;object-fit:contain}
+.blogo.sm{height:26px}
 .bhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}

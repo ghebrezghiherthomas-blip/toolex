@@ -1,6 +1,6 @@
 {
 'use strict';
-const APP_VERSION = '2.2.2';
+const APP_VERSION = '2.2.3';
 /* ================= Helfer ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -876,7 +876,7 @@ function openNew() {
       <div class="sugg" id="sg"></div><p class="errm" id="mErr" hidden>Wähle ein Modell oder gib es manuell ein.</p>
       <button class="link" data-act2="manual">${ic('edit', 16)}Modell nicht dabei? Manuell eingeben</button>`;
   };
-  const brandLogo = (b, small) => `<span class="blogo ${small ? 'sm' : ''} b-${norm(b).replace('ä', 'ae')}">${esc(b.toUpperCase())}</span>`;
+  const brandLogo = (b, small) => `<span class="blogo ${small ? 'sm' : ''}"><img src="img/logo-${norm(b).replace('ä', 'ae')}.svg" alt="${esc(b)}"></span>`;
   const draw = () => {
     const ready = !!(f.pick || f.manual);
     $('#nSave', el).hidden = !ready;
