@@ -1,6 +1,6 @@
 {
 'use strict';
-const APP_VERSION = '2.2.3';
+const APP_VERSION = '2.3.0';
 /* ================= Helfer ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -91,7 +91,7 @@ const colorOf = id => COLORS[[...String(id)].reduce((x, c) => x + c.charCodeAt(0
 const sinceOf = ts => { if (!ts) return ''; const d = new Date(ts); return `${MON[d.getMonth()]} ${d.getFullYear()}`; };
 
 /* Modelldatenbank für „Werkzeug einstellen“ (Suche nach Modell oder Bestellnummer), mit Zubehör-Vorschlägen */
-const BRANDS = ['Bosch', 'Gardena', 'Kärcher'];
+const BRANDS = ['Bosch', 'Makita', 'Einhell', 'Gardena', 'Kärcher'];
 const BOSCH = [
   {model:'GSB 18V-55', line:'Professional', order:'06019H5302', type:'Akku-Schlagbohrschrauber', cat:'Elektrowerkzeug', price:6, img:'img/gsb18v55.png?v=3',
    desc:'Bürstenloser Akku-Schlagbohrschrauber mit 55 Nm und zwei Gängen. Bohrt und schraubt in Holz, Metall und Mauerwerk – ideal für Dübellöcher und Möbelmontage.'},
@@ -158,9 +158,90 @@ const KAERCHER = [
    desc:'Handkehrmaschine mit zwei Seitenbesen für Hof, Einfahrt und Gehweg. Kehrt schneller als ein Besen und ohne Staubwolke.',
    accs:['Ersatz-Seitenbesen','Kehrgutbehälter']}
 ];
+const EINHELL = [
+  {model:'TE-CD 18/40 Li BL', order:'4513997', type:'Akku-Bohrschrauber', cat:'Elektrowerkzeug', price:4, img:'img/ein-cd1840.png?v=1',
+   desc:'Kompakter, bürstenloser Akku-Bohrschrauber mit 40 Nm, 2 Gängen und 20+1 Drehmomentstufen. Für Möbelmontage, Schrauben und Bohren in Holz und Metall.',
+   accs:['Akku 18 V Power X-Change','Ladegerät','Bit-Set','Bohrer-Set','Koffer']},
+  {model:'TE-CD 18/48 Li-i', order:'4513926', type:'Akku-Schlagbohrschrauber', cat:'Elektrowerkzeug', price:5, img:'img/ein-cd1848.png?v=1',
+   desc:'Akku-Schlagbohrschrauber mit 48 Nm, Schlagbohrfunktion und 13-mm-Metallbohrfutter. Bohrt auch Dübellöcher in Mauerwerk.',
+   accs:['Akku 18 V Power X-Change','Ladegerät','Steinbohrer-Set','Bit-Set','Zusatzgriff','Koffer']},
+  {model:'TE-HD 18 Li', order:'4513812', type:'Akku-Bohrhammer', cat:'Elektrowerkzeug', price:7, img:'img/ein-hd18.png?v=1',
+   desc:'Akku-Bohrhammer mit SDS-plus-Aufnahme und 1,2 J Schlagenergie. Bohrt bis 12 mm in Beton – ideal für Dübellöcher in harten Wänden.',
+   accs:['Akku 18 V Power X-Change','Ladegerät','SDS-plus-Bohrer-Set','Tiefenanschlag','Koffer']},
+  {model:'TE-CI 18/1 Li', order:'4510034', type:'Akku-Schlagschrauber', cat:'Elektrowerkzeug', price:4, img:'img/ein-ci18.png?v=1',
+   desc:'Akku-Schlagschrauber mit 140 Nm und Innensechskant-Aufnahme. Dreht lange Holzschrauben mühelos ein, mit LED-Licht und Gürtelclip.',
+   accs:['Akku 18 V Power X-Change','Ladegerät','Bit-Set','Steckschlüssel-Adapter']},
+  {model:'TE-AG 18/115 Li', order:'4431110', type:'Akku-Winkelschleifer', cat:'Elektrowerkzeug', price:5, img:'img/ein-ag18.png?v=1',
+   desc:'Akku-Winkelschleifer für Scheiben mit 115 mm Durchmesser und Sanftanlauf. Zum Trennen und Schleifen von Metall und Stein.',
+   accs:['Akku 18 V Power X-Change','Ladegerät','Trennscheiben','Schruppscheibe','Fächerschleifscheibe','Zusatzgriff','Schutzhaube']},
+  {model:'TE-JS 18/80 Li', order:'4321200', type:'Akku-Stichsäge', cat:'Elektrowerkzeug', price:5, img:'img/ein-js18.png?v=1',
+   desc:'Akku-Stichsäge mit Pendelhub, bis 80 mm Schnitttiefe in Holz und LED-Licht. Für gerade und geschwungene Schnitte.',
+   accs:['Akku 18 V Power X-Change','Ladegerät','Stichsägeblätter Holz','Stichsägeblätter Metall','Parallelanschlag']},
+  {model:'TE-CS 18/165-1 Li', order:'4331207', type:'Akku-Handkreissäge', cat:'Elektrowerkzeug', price:7, img:'img/ein-cs18.png?v=1',
+   desc:'Akku-Handkreissäge mit 165-mm-Sägeblatt und 54 mm Schnitttiefe, werkzeuglos einstellbar. Für Platten, Bretter und Kanthölzer.',
+   accs:['Akku 18 V Power X-Change','Ladegerät','Ersatz-Sägeblatt','Parallelanschlag','Führungsschiene']},
+  {model:'TE-OS 18/150-2 Li', order:'4460790', type:'Akku-Multischleifer', cat:'Elektrowerkzeug', price:4, img:'img/ein-os18.png?v=1',
+   desc:'Akku-Multischleifer mit Deltaspitze und Staubfangbox. Schleift Flächen, Ecken und Kanten – etwa an Möbeln oder Fensterrahmen.',
+   accs:['Akku 18 V Power X-Change','Ladegerät','Schleifpapier-Set','Staubfangbox']},
+  {model:'TE-MG 18/1 Li', order:'4465195', type:'Akku-Multifunktionswerkzeug', cat:'Elektrowerkzeug', price:4, img:'img/ein-mg18.png?v=1',
+   desc:'Akku-Multitool zum Sägen, Schleifen und Schaben mit magnetischer Werkzeugaufnahme. Ideal für Ausschnitte und schwer erreichbare Stellen.',
+   accs:['Akku 18 V Power X-Change','Ladegerät','Tauchsägeblatt','Segmentsägeblatt','Schleifpapier','Schaber']},
+  {model:'GE-CT 18/30 Li', order:'3411250', type:'Akku-Rasentrimmer', cat:'Garten', price:4, img:'img/ein-ct18.png?v=1',
+   desc:'Leichter Akku-Rasentrimmer mit 30 cm Schnittbreite und dreh- und neigbarem Motorkopf. Für Rasenkanten und Ecken.',
+   accs:['Akku 18 V Power X-Change','Ladegerät','Ersatz-Fadenspule','Kantenführung']},
+  {model:'GE-CH 18/60 Li', order:'3410930', type:'Akku-Heckenschere', cat:'Garten', price:5, img:'img/ein-ch18.png?v=1',
+   desc:'Akku-Heckenschere mit 60 cm Schnittlänge, drehbarem Handgriff und Schnittgutsammler.',
+   accs:['Akku 18 V Power X-Change','Ladegerät','Messerschutz','Schnittgutsammler']},
+  {model:'GE-CM 18/30-1 Li BL', order:'3413360', type:'Akku-Rasenmäher', cat:'Garten', price:7, img:'img/ein-cm18.png?v=1',
+   desc:'Bürstenloser Akku-Rasenmäher mit 30 cm Schnittbreite und 27-l-Fangkorb für Rasenflächen bis etwa 175 m².',
+   accs:['Akku 18 V Power X-Change','Ladegerät','Grasfangkorb','Ersatzmesser']},
+  {model:'TE-VC 18/10 Li', order:'2347160', type:'Akku-Nass-/Trockensauger', cat:'Reinigung', price:4, img:'img/ein-vc18.png?v=1',
+   desc:'Kompakter Akku-Nass-/Trockensauger mit 10-l-Behälter. Praktisch für Auto, Werkstatt und Baustelle ohne Steckdose.',
+   accs:['Akku 18 V Power X-Change','Ladegerät','Filter','Fugendüse','Bürstendüse','Polsterdüse']}
+];
+const MAKITA = [
+  {model:'DDF485Z', order:'DDF485Z', type:'Akku-Bohrschrauber', cat:'Elektrowerkzeug', price:5, img:'img/mak-ddf485z.png?v=1',
+   desc:'Handlicher, bürstenloser 18-V-Bohrschrauber mit 2-Gang-Vollmetallgetriebe und 21 Drehmomentstufen. Für Montage, Schrauben und Bohren.',
+   accs:['Akku 18 V LXT','Ladegerät','Bit-Set','Bohrer-Set','Makpac-Koffer']},
+  {model:'DHP485Z', order:'DHP485Z', type:'Akku-Schlagbohrschrauber', cat:'Elektrowerkzeug', price:6, img:'img/mak-dhp485z.png?v=1',
+   desc:'Akku-Schlagbohrschrauber mit 60 Nm und abschaltbarem Schlagwerk. Bohrt bis 13 mm in Beton und schraubt in Holz und Metall.',
+   accs:['Akku 18 V LXT','Ladegerät','Steinbohrer-Set','Bit-Set','Makpac-Koffer']},
+  {model:'DTD153Z', order:'DTD153Z', type:'Akku-Schlagschrauber', cat:'Elektrowerkzeug', price:5, img:'img/mak-dtd153z.png?v=1',
+   desc:'Kompakter, bürstenloser Schlagschrauber mit 1/4"-Aufnahme. Dreht lange Schrauben und Schlüsselschrauben mühelos ein.',
+   accs:['Akku 18 V LXT','Ladegerät','Bit-Set','Steckschlüssel-Adapter','Makpac-Koffer']},
+  {model:'DHR243Z', order:'DHR243Z', type:'Akku-Kombihammer', cat:'Elektrowerkzeug', price:9, img:'img/mak-dhr243z.png?v=1',
+   desc:'Kraftvoller Akku-Kombihammer mit SDS-plus, 2,0 J Schlagstärke und Meißelfunktion. Bohrt bis 24 mm in Beton.',
+   accs:['Akku 18 V LXT','Ladegerät','SDS-plus-Bohrer-Set','Spitzmeißel','Flachmeißel','Tiefenanschlag']},
+  {model:'DGA504Z', order:'DGA504Z', type:'Akku-Winkelschleifer', cat:'Elektrowerkzeug', price:6, img:'img/mak-dga504z.png?v=1',
+   desc:'Akku-Winkelschleifer für 125-mm-Scheiben mit Wiederanlaufschutz und Rückschlagabschaltung. Trennt und schleift Metall und Stein.',
+   accs:['Akku 18 V LXT','Ladegerät','Trennscheiben','Schruppscheibe','Fächerschleifscheibe','Zusatzgriff']},
+  {model:'DHS680Z', order:'DHS680Z', type:'Akku-Handkreissäge', cat:'Elektrowerkzeug', price:8, img:'img/mak-dhs680z.png?v=1',
+   desc:'Akku-Handkreissäge für 165-mm-Sägeblätter mit bis 57 mm Schnitttiefe und Blasvorrichtung für freie Sicht auf die Schnittlinie.',
+   accs:['Akku 18 V LXT','Ladegerät','Ersatz-Sägeblatt','Parallelanschlag','Führungsschiene']},
+  {model:'DJV182Z', order:'DJV182Z', type:'Akku-Pendelhubstichsäge', cat:'Elektrowerkzeug', price:6, img:'img/mak-djv182z.png?v=1',
+   desc:'Stichsäge mit dreistufigem Pendelhub und werkzeuglosem Blattwechsel. Schneidet bis 135 mm Holz und 10 mm Stahl.',
+   accs:['Akku 18 V LXT','Ladegerät','Stichsägeblätter Holz','Stichsägeblätter Metall','Spanreißschutz']},
+  {model:'DBO180Z', order:'DBO180Z', type:'Akku-Exzenterschleifer', cat:'Elektrowerkzeug', price:5, img:'img/mak-dbo180z.png?v=1',
+   desc:'Handlicher Akku-Exzenterschleifer mit 125-mm-Schleifteller und Staubabsaugung. Für glatte Flächen an Holz, Lack und Spachtel.',
+   accs:['Akku 18 V LXT','Ladegerät','Schleifpapier-Set','Staubbeutel','Absaugadapter']},
+  {model:'DUR193Z', order:'DUR193Z', type:'Akku-Rasentrimmer', cat:'Garten', price:4, img:'img/mak-dur193z.png?v=1',
+   desc:'Kompakter Akku-Rasentrimmer mit 26 cm Schnittbreite und Teleskopstange für Rasenkanten und Ecken.',
+   accs:['Akku 18 V LXT','Ladegerät','Ersatz-Fadenspule','Kunststoffmesser']},
+  {model:'DUH507Z', order:'DUH507Z', type:'Akku-Heckenschere', cat:'Garten', price:5, img:'img/mak-duh507z.png?v=1',
+   desc:'Leise, vibrationsarme Akku-Heckenschere für Zweige bis 15 mm Durchmesser.',
+   accs:['Akku 18 V LXT','Ladegerät','Messerschutz','Schnittgutsammler']},
+  {model:'DLM382Z', order:'DLM382Z', type:'Akku-Rasenmäher', cat:'Garten', price:9, img:'img/mak-dlm382z.png?v=1',
+   desc:'Leiser Akku-Rasenmäher (2 × 18 V) mit 38 cm Schnittbreite, Schnitthöhe 20–75 mm und 40-l-Fangkorb mit Füllstandsanzeige.',
+   accs:['2 Akkus 18 V LXT','Doppel-Ladegerät','Grasfangkorb','Mulchkeil','Ersatzmesser']},
+  {model:'DUB185Z', order:'DUB185Z', type:'Akku-Gebläse', cat:'Garten', price:3, img:'img/mak-dub185z.png?v=1',
+   desc:'Kompaktes Akku-Gebläse mit drei Stufen für Laub, Schmutz und Sägespäne – optional auch als Sauger nutzbar.',
+   accs:['Akku 18 V LXT','Ladegerät','Düsenset','Staubsack']}
+];
 const MODELS = BOSCH.map(b => Object.assign({brand:'Bosch', accs:ACC_BOSCH[b.type] || []}, b))
   .concat(GARDENA.map(g => Object.assign({brand:'Gardena', line:'', cat:'Garten'}, g)))
-  .concat(KAERCHER.map(k => Object.assign({brand:'Kärcher', line:'', cat:'Reinigung'}, k)));
+  .concat(KAERCHER.map(k => Object.assign({brand:'Kärcher', line:'', cat:'Reinigung'}, k)))
+  .concat(EINHELL.map(e => Object.assign({brand:'Einhell', line:''}, e)))
+  .concat(MAKITA.map(m => Object.assign({brand:'Makita', line:''}, m)));
 const ACC_GENERIC = {Elektrowerkzeug:['Akku','Ladegerät','Koffer','Bit-Set','Bohrer-Set','Zusatzgriff'], Garten:['Akku','Ladegerät','Fangkorb','Messerschutz','Ersatzfaden'], Reinigung:['Düsen-Set','Reinigungsmittel','Filter','Verlängerungsschlauch'], Handwerkzeug:['Koffer','Ersatzteile'], Sonstiges:['Koffer','Anleitung']};
 
 
