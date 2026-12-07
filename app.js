@@ -1,6 +1,6 @@
 {
 'use strict';
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 /* ================= Helfer ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -43,8 +43,11 @@ const I = {
   edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   tool:'<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5"/><path d="M14.5 6.5 17 4l3 3-2.5 2.5"/>',
   refresh:'<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
+  drop:'<path d="M12 3.5s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z"/>',
   spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>'
 };
+const CATS = ['Alle', 'Elektrowerkzeug', 'Garten', 'Reinigung'];
+const catIc = c => c === 'Garten' ? ic('leaf', 16) : c === 'Elektrowerkzeug' ? ic('bolt', 16) : c === 'Reinigung' ? ic('drop', 16) : '';
 const ic = (n, s = 20, w = 1.9) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 const MARK = (green = true) => `<img class="mark" src="img/mark-${green ? 'green' : 'navy'}.png" alt="" aria-hidden="true">`;
 const WORDMARK = `<span class="wm">${MARK()}<span>ToolEx</span></span>`;
@@ -69,7 +72,7 @@ const colorOf = id => COLORS[[...String(id)].reduce((x, c) => x + c.charCodeAt(0
 const sinceOf = ts => { if (!ts) return ''; const d = new Date(ts); return `${MON[d.getMonth()]} ${d.getFullYear()}`; };
 
 /* Modelldatenbank für „Werkzeug einstellen“ (Suche nach Modell oder Bestellnummer), mit Zubehör-Vorschlägen */
-const BRANDS = ['Bosch', 'Gardena'];
+const BRANDS = ['Bosch', 'Gardena', 'Kärcher'];
 const BOSCH = [
   {model:'GSB 18V-55', line:'Professional', order:'06019H5302', type:'Akku-Schlagbohrschrauber', cat:'Elektrowerkzeug', price:6, img:'img/gsb18v55.png?v=3',
    desc:'Bürstenloser Akku-Schlagbohrschrauber mit 55 Nm und zwei Gängen. Bohrt und schraubt in Holz, Metall und Mauerwerk – ideal für Dübellöcher und Möbelmontage.'},
@@ -110,9 +113,36 @@ const GARDENA = [
    desc:'Handliche Akku-Schere mit Wechselmessern für Rasenkanten und kleine Sträucher. Ideal für Formschnitt und schwer erreichbare Stellen.',
    accs:['Akku 18 V P4A','Ladegerät','Grasschermesser','Strauchschermesser','Aufbewahrungstasche']}
 ];
+const KAERCHER = [
+  {model:'K 5 Power Control Flex', order:'1.324-700.0', type:'Hochdruckreiniger', price:10, img:'img/kae-k5.png?v=1',
+   desc:'Kräftiger Hochdruckreiniger für Terrasse, Fassade, Gartenmöbel und Auto. Druck- und Reinigungsmittelstufe am Strahlrohr einstellbar, mit 10-m-Schlauch.',
+   accs:['Flächenreiniger T 5','Dreckfräser','Vario-Power-Strahlrohr','Reinigungsmittel','Verlängerungsschlauch','Schlauchtrommel']},
+  {model:'K 2 Power Control', order:'1.673-600.0', type:'Hochdruckreiniger', price:6, img:'img/kae-k2.png?v=1',
+   desc:'Kompakter, leichter Hochdruckreiniger für gelegentliche Arbeiten wie Fahrräder, Gartenmöbel und kleine Flächen.',
+   accs:['Dreckfräser','Vario-Power-Strahlrohr','Reinigungsmittel','Flächenreiniger']},
+  {model:'WD 5 S V-25/5/22', order:'1.628-350.0', type:'Nass-/Trockensauger', price:6, img:'img/kae-wd5.png?v=1',
+   desc:'Nass-/Trockensauger mit 25-l-Edelstahlbehälter für Werkstatt, Keller und Renovierung. Saugt Staub, Schutt und Wasser.',
+   accs:['Flachfaltenfilter','Filterbeutel','Bodendüse','Fugendüse','Adapter für Elektrowerkzeuge']},
+  {model:'SE 4', order:'1.081-150.0', type:'Waschsauger', price:8, img:'img/kae-se4.png?v=1',
+   desc:'Waschsauger zur Tiefenreinigung von Teppichen, Polstern und Autositzen – auch als normaler Staubsauger nutzbar.',
+   accs:['Teppichreiniger RM 519','Polsterdüse','Bodendüse','Fugendüse','Filtertüten']},
+  {model:'Puzzi 10/1', order:'1.100-130.0', type:'Sprühextraktionsgerät (Teppichreiniger)', price:12, img:'img/kae-puzzi.png?v=1',
+   desc:'Profi-Teppichreiniger für gründliche Reinigung von Teppichböden und Polstern. Sprüht Reinigungslösung ein und saugt den Schmutz sofort wieder ab.',
+   accs:['Teppichreiniger RM 760','Polsterdüse','Bodendüse','Handdüse']},
+  {model:'SC 3 EasyFix', order:'1.513-650.0', type:'Dampfreiniger', price:6, img:'img/kae-sc3.png?v=1',
+   desc:'Dampfreiniger für Böden, Fliesen, Bad und Küche – reinigt nur mit Wasser und ohne Chemie.',
+   accs:['Bodentuch-Set','Punktstrahldüse','Rundbürsten-Set','Handdüse','Verlängerungsrohre','Entkalkungskartusche']},
+  {model:'WV 6 Plus', order:'1.633-510.0', type:'Akku-Fenstersauger', price:3, img:'img/kae-wv6.png?v=1',
+   desc:'Akku-Fenstersauger für streifenfreie Fenster, Spiegel und Duschwände ohne Tropfen.',
+   accs:['Sprühflasche mit Wischbezug','Mikrofaser-Wischbezug','Schmale Saugdüse','Reinigungskonzentrat','Ladegerät']},
+  {model:'S 4 Twin', order:'1.766-360.0', type:'Handkehrmaschine', price:4, img:'img/kae-s4twin.png?v=1',
+   desc:'Handkehrmaschine mit zwei Seitenbesen für Hof, Einfahrt und Gehweg. Kehrt schneller als ein Besen und ohne Staubwolke.',
+   accs:['Ersatz-Seitenbesen','Kehrgutbehälter']}
+];
 const MODELS = BOSCH.map(b => Object.assign({brand:'Bosch', accs:ACC_BOSCH[b.type] || []}, b))
-  .concat(GARDENA.map(g => Object.assign({brand:'Gardena', line:'', cat:'Garten'}, g)));
-const ACC_GENERIC = {Elektrowerkzeug:['Akku','Ladegerät','Koffer','Bit-Set','Bohrer-Set','Zusatzgriff'], Garten:['Akku','Ladegerät','Fangkorb','Messerschutz','Ersatzfaden'], Handwerkzeug:['Koffer','Ersatzteile'], Sonstiges:['Koffer','Anleitung']};
+  .concat(GARDENA.map(g => Object.assign({brand:'Gardena', line:'', cat:'Garten'}, g)))
+  .concat(KAERCHER.map(k => Object.assign({brand:'Kärcher', line:'', cat:'Reinigung'}, k)));
+const ACC_GENERIC = {Elektrowerkzeug:['Akku','Ladegerät','Koffer','Bit-Set','Bohrer-Set','Zusatzgriff'], Garten:['Akku','Ladegerät','Fangkorb','Messerschutz','Ersatzfaden'], Reinigung:['Düsen-Set','Reinigungsmittel','Filter','Verlängerungsschlauch'], Handwerkzeug:['Koffer','Ersatzteile'], Sonstiges:['Koffer','Anleitung']};
 
 
 /* Beispiel-Werkzeuge: werden beim Anlegen einer Gruppe auf Wunsch deinem Konto zugeordnet */
@@ -310,7 +340,7 @@ function renderTabbar() {
 /* ================= Bausteine ================= */
 function photoBox(l, cls = '') {
   const src = l.photo || l.img;
-  return src ? `<img src="${esc(src)}" alt="${esc(l.brand + ' ' + l.model)}" loading="lazy" class="${cls}">` : `<span class="ph-i">${ic(l.cat === 'Garten' ? 'leaf' : 'tool', 44, 1.5)}</span>`;
+  return src ? `<img src="${esc(src)}" alt="${esc(l.brand + ' ' + l.model)}" loading="lazy" class="${cls}">` : `<span class="ph-i">${ic(l.cat === 'Garten' ? 'leaf' : l.cat === 'Reinigung' ? 'drop' : 'tool', 44, 1.5)}</span>`;
 }
 function card(l) {
   const p = person(l.owner);
@@ -335,7 +365,7 @@ function viewHome() {
   </div>
   <h1 class="hero-t">Leihen.<br><em>Loslegen.</em></h1>
   <label class="search">${ic('search', 20)}<input id="q" type="search" placeholder="Werkzeug oder Modell suchen" value="${esc(ui.q)}" autocomplete="off" enterkeyhint="search"><span class="sr">Suche</span></label>
-  <div class="chips" id="cats">${['Alle', 'Elektrowerkzeug', 'Garten'].map(c => `<button class="chip ${ui.cat === c ? 'on' : ''}" data-cat="${c}">${c === 'Garten' ? ic('leaf', 16) : c === 'Elektrowerkzeug' ? ic('bolt', 16) : ''}${c}</button>`).join('')}</div>
+  <div class="chips" id="cats">${CATS.map(c => `<button class="chip ${ui.cat === c ? 'on' : ''}" data-cat="${c}">${catIc(c)}${c}</button>`).join('')}</div>
   <div id="homeTop" ${ui.q ? 'hidden' : ''}>
     ${feat ? `<button class="feat" data-open="listing:${esc(feat.id)}">
       <div class="ft"><span class="tag">${ic('spark', 14)}Neu in der Gruppe</span><h3>${esc(feat.model)}</h3><p>${esc(feat.brand)} · ${eur(feat.price)}/Tag · von ${esc(firstName(person(feat.owner).name))}</p><span class="go">Ansehen ${ic('chevR', 16, 2.4)}</span></div>
@@ -371,7 +401,7 @@ function viewRadius() {
   <div class="range"><div class="rl"><span>Suchradius</span><b id="rv">${S.radius} km</b></div>
     <input type="range" id="rad" min="1" max="30" step="1" value="${S.radius}" aria-label="Suchradius in Kilometern">
     <div class="ticks"><span>1 km</span><span>10</span><span>20</span><span>30 km</span></div></div>
-  <div class="chips" id="rcats">${['Alle', 'Elektrowerkzeug', 'Garten'].map(c => `<button class="chip ${S.rcat === c ? 'on' : ''}" data-rcat="${c}">${c === 'Garten' ? ic('leaf', 16) : c === 'Elektrowerkzeug' ? ic('bolt', 16) : ''}${c}</button>`).join('')}</div>
+  <div class="chips" id="rcats">${CATS.map(c => `<button class="chip ${S.rcat === c ? 'on' : ''}" data-rcat="${c}">${catIc(c)}${c}</button>`).join('')}</div>
   <div class="radar" id="radar"></div>
   <h2 class="h2" id="rTitle"></h2>
   <div class="grid" id="rgrid"></div>`;
@@ -808,24 +838,30 @@ function shrink(file, max) {
 /* Werkzeug einstellen */
 const norm = s => s.toLowerCase().replace(/[\s.\-\/]/g, '');
 function openNew() {
-  const f = {pick:null, manual:false, bsel:'Bosch', accSel:[], model:'', brand:'Bosch', type:'', cat:'Elektrowerkzeug', cond:'Sehr gut', price:5, desc:'', acc:'', photo:null, place:person('me').place, vis:'group'};
+  const f = {pick:null, manual:false, bsel:null, accSel:[], model:'', brand:'', type:'', cat:'Elektrowerkzeug', cond:'Sehr gut', price:5, desc:'', acc:'', photo:null, place:person('me').place, vis:'group'};
   const gn = esc(grp()?.name || 'Gruppe');
   const s = sheet('Werkzeug einstellen', `<div id="nf"></div>`, `<button class="btn g w" id="nSave">${ic('check', 18)}Angebot speichern</button>`, true);
   const el = s.el, nf = $('#nf', el);
   const head = () => {
     if (f.pick) return `<div class="picked"><span class="th"><img src="${f.pick.img}" alt=""></span><span class="tx"><small>${esc(f.pick.brand)}${f.pick.line ? ' ' + esc(f.pick.line) : ''}</small><b>${esc(f.pick.model)}</b><small>${esc(f.pick.type)} · ${esc(f.pick.order)}</small></span><button class="ib m" data-act2="unpick" aria-label="Anderes Modell wählen">${ic('x', 18)}</button></div>`;
     if (f.manual) return `<label class="fl" for="mm" style="margin-top:4px">Modell *</label><input class="in" id="mm" value="${esc(f.model)}" placeholder="z. B. Stichsäge PST 18 LI" autocomplete="off">
-      <div class="row2"><div><label class="fl" for="mb">Marke</label><input class="in" id="mb" value="${esc(f.brand)}" autocomplete="off"></div><div><label class="fl" for="mc">Kategorie</label><select class="in" id="mc">${['Elektrowerkzeug', 'Garten', 'Handwerkzeug', 'Sonstiges'].map(c => `<option ${f.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div>
+      <div class="row2"><div><label class="fl" for="mb">Marke</label><input class="in" id="mb" value="${esc(f.brand)}" autocomplete="off"></div><div><label class="fl" for="mc">Kategorie</label><select class="in" id="mc">${['Elektrowerkzeug', 'Garten', 'Reinigung', 'Handwerkzeug', 'Sonstiges'].map(c => `<option ${f.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div>
       <label class="fl" for="mt">Gerätetyp</label><input class="in" id="mt" value="${esc(f.type)}" placeholder="z. B. Akku-Stichsäge" autocomplete="off">
       <p class="errm" id="mErr" hidden>Bitte gib ein Modell ein.</p>
       <button class="link" data-act2="toSearch">${ic('search', 16)}Doch nach Modell suchen</button>`;
-    return `<div class="chips" style="margin:0 0 10px">${BRANDS.map(b => `<button class="chip ${f.bsel === b ? 'on' : ''}" data-bsel="${b}">${b === 'Gardena' ? ic('leaf', 16) : ic('bolt', 16)}${b}</button>`).join('')}</div>
+    if (!f.bsel) return `<p class="psub" style="margin:0 0 12px">Von welcher Marke ist dein Gerät?</p>
+      <div class="brandgrid">${BRANDS.map(b => `<button class="brandt" data-bsel="${b}">${brandLogo(b)}<small>${plural(MODELS.filter(m => m.brand === b).length, 'Modell', 'Modelle')}</small></button>`).join('')}
+        <button class="brandt other" data-act2="manual"><span class="blogo">${ic('edit', 24)}</span><b>Nicht dabei</b><small>Manuell eingeben</small></button></div>`;
+    return `<div class="bhead">${brandLogo(f.bsel, true)}<button class="link" data-act2="brands">${ic('chevL', 16)}Andere Marke</button></div>
       <label class="search" style="box-shadow:none;border:1.5px solid var(--line)">${ic('search', 20)}<input id="bs" placeholder="${f.bsel}-Modell oder Artikelnummer" autocomplete="off" enterkeyhint="search"><span class="sr">${f.bsel}-Modell suchen</span></label>
       <div class="sugg" id="sg"></div><p class="errm" id="mErr" hidden>Wähle ein Modell oder gib es manuell ein.</p>
       <button class="link" data-act2="manual">${ic('edit', 16)}Modell nicht dabei? Manuell eingeben</button>`;
   };
+  const brandLogo = (b, small) => `<span class="blogo ${small ? 'sm' : ''} b-${norm(b).replace('ä', 'ae')}">${esc(b.toUpperCase())}</span>`;
   const draw = () => {
-    nf.innerHTML = `${head()}
+    const ready = !!(f.pick || f.manual);
+    $('#nSave', el).hidden = !ready;
+    nf.innerHTML = head() + (ready ? `
     <span class="fl">Zustand</span><div class="opts">${['Neuwertig', 'Sehr gut', 'Gut', 'Gebrauchsspuren'].map(c => `<button class="opt ${f.cond === c ? 'on' : ''}" data-cond="${c}">${c}</button>`).join('')}</div>
     <span class="fl">Tagespreis${f.pick ? ` <span style="color:var(--muted);font-weight:600">· Vorschlag ${eur(f.pick.price)}</span>` : ''}</span>
     <div class="stepper"><button data-p="-0.5" aria-label="Preis senken">${ic('minus', 20)}</button><input id="pr" inputmode="decimal" value="${String(f.price).replace('.', ',')}" aria-label="Tagespreis in Euro"><span>€ /Tag</span><button data-p="0.5" aria-label="Preis erhöhen">${ic('plus', 20)}</button></div>
@@ -838,8 +874,8 @@ function openNew() {
     <details class="ex"><summary>Abholort<small>${esc(place(f.place).label)}</small>${ic('chevD', 18)}</summary><div class="dx"><label class="fl" for="pp">Stadtteil (nur ungefähr sichtbar)</label><select class="in" id="pp">${PLACES.map(p => `<option value="${p.id}" ${f.place === p.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div></details>
     <details class="ex"><summary>Sichtbarkeit<small>${f.vis === 'group' ? gn : 'Nur ich'}</small>${ic('chevD', 18)}</summary><div class="dx">
       <label class="radio"><input type="radio" name="vis" value="group" ${f.vis === 'group' ? 'checked' : ''}><span><b>Gruppe ${gn}</b><small>Alle Mitglieder sehen und mieten das Werkzeug.</small></span></label>
-      <label class="radio"><input type="radio" name="vis" value="me" ${f.vis === 'me' ? 'checked' : ''}><span><b>Nur ich</b><small>Gespeichert, aber noch nicht im Katalog.</small></span></label></div></details>`;
-    if (!f.pick && !f.manual) sugg('');
+      <label class="radio"><input type="radio" name="vis" value="me" ${f.vis === 'me' ? 'checked' : ''}><span><b>Nur ich</b><small>Gespeichert, aber noch nicht im Katalog.</small></span></label></div></details>` : '');
+    if (!ready && f.bsel) sugg('');
   };
   const accList = () => { const base = f.pick ? f.pick.accs : (ACC_GENERIC[f.cat] || []); return base.concat(f.accSel.filter(a => !base.includes(a))); };
   const sugg = q => {
@@ -867,13 +903,13 @@ function openNew() {
     const pk = e.target.closest('[data-pick]');
     if (pk) { readInputs(); const b = MODELS.find(x => x.model === pk.dataset.pick); Object.assign(f, {pick:b, manual:false, accSel:[], model:b.model, brand:b.brand, type:b.type, cat:b.cat, price:b.price, desc:b.desc}); draw(); return; }
     const bs = e.target.closest('[data-bsel]');
-    if (bs) { f.bsel = bs.dataset.bsel; $$('[data-bsel]', el).forEach(x => x.classList.toggle('on', x === bs)); const i = $('#bs', el); i.placeholder = f.bsel + '-Modell oder Artikelnummer'; sugg(i.value); return; }
+    if (bs) { f.bsel = bs.dataset.bsel; draw(); nf.parentElement.scrollTop = 0; setTimeout(() => $('#bs', el)?.focus(), 50); return; }
     const ab = e.target.closest('[data-acc]');
     if (ab) { const a = ab.dataset.acc, on = !f.accSel.includes(a); f.accSel = on ? f.accSel.concat(a) : f.accSel.filter(x => x !== a); ab.classList.toggle('on', on); ab.setAttribute('aria-pressed', on); ab.innerHTML = ic(on ? 'check' : 'plus', 16, 2.4) + esc(a); return; }
     const a2 = e.target.closest('[data-act2]')?.dataset.act2;
-    if (a2 === 'unpick') { readInputs(); f.pick = null; f.desc = ''; draw(); setTimeout(() => $('#bs', el)?.focus(), 50); }
-    if (a2 === 'manual') { readInputs(); f.manual = true; f.pick = null; f.brand = f.brand || ''; draw(); setTimeout(() => $('#mm', el)?.focus(), 50); }
-    if (a2 === 'toSearch') { readInputs(); f.manual = false; draw(); }
+    if (a2 === 'unpick') { readInputs(); Object.assign(f, {pick:null, desc:'', accSel:[], cat:'Elektrowerkzeug', type:'', model:''}); draw(); setTimeout(() => $('#bs', el)?.focus(), 50); }
+    if (a2 === 'manual') { readInputs(); f.manual = true; f.pick = null; f.brand = f.bsel || ''; draw(); setTimeout(() => $('#mm', el)?.focus(), 50); }
+    if (a2 === 'toSearch' || a2 === 'brands') { readInputs(); Object.assign(f, {manual:false, pick:null, bsel:null, model:'', brand:'', type:'', cat:'Elektrowerkzeug', desc:'', accSel:[]}); draw(); }
     if (a2 === 'rmPhoto') { readInputs(); f.photo = null; keepOpen(draw, 'Foto'); }
     const c = e.target.closest('[data-cond]'); if (c) { f.cond = c.dataset.cond; $$('[data-cond]', el).forEach(b => b.classList.toggle('on', b === c)); }
     const p = e.target.closest('[data-p]'); if (p) { readInputs(); f.price = Math.max(0.5, Math.min(99, f.price + +p.dataset.p)); $('#pr', el).value = String(f.price).replace('.', ','); }
