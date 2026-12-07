@@ -1,6 +1,6 @@
 {
 'use strict';
-const APP_VERSION = '2.2.1';
+const APP_VERSION = '2.2.2';
 /* ================= Helfer ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -364,7 +364,7 @@ function photoBox(l, cls = '') {
 function card(l) {
   const p = person(l.owner);
   return `<article class="card" data-open="listing:${esc(l.id)}" role="button" tabindex="0" aria-label="${esc(l.model)} ansehen">
-    <div class="ph">${photoBox(l)}<span class="dist">${ic('pin', 12, 2.2)}${fmtKm(dist(l))}</span>${l.owner === 'me' ? '<span class="mine">Dein Angebot</span>' : ''}</div>
+    <div class="ph">${photoBox(l)}${l.owner === 'me' ? '<span class="mine">Dein Angebot</span>' : `<span class="dist">${ic('pin', 12, 2.2)}${fmtKm(dist(l))}</span>`}</div>
     <div class="cb"><h3>${esc(l.model)}</h3><p class="ty">${esc(l.brand)} · ${esc(l.type)}</p>
       <div class="prow"><span class="price">${eur(l.price)}<span> /Tag</span></span></div>
       ${availHtml(l.id)}
