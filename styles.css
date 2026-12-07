@@ -408,3 +408,12 @@ details.ex .fl{margin-top:4px}
 .blogo img{display:block;height:100%;width:auto;max-width:130px;object-fit:contain}
 .blogo.sm{height:26px}
 .bhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+/* 2.4: Verlängerung, Überfällig, Erledigte */
+.st.ext{background:var(--amber-l);color:#7A4E0E}
+.st.late{background:var(--red-l);color:var(--red)}
+.req .rr{flex-wrap:wrap;row-gap:4px;justify-content:flex-start}
+.req .rr>b{margin-left:auto}
+.hint.warn{color:#7A4E0E;background:var(--amber-l);border-radius:12px;padding:8px 10px}
+.box.ext{border:1.5px solid #F2C46B;background:#FFF9EC}
+.donet{display:flex;align-items:center;gap:6px;margin:0 0 12px;padding:8px 12px;border-radius:999px;background:var(--mint);color:var(--navy);font-size:13px;font-weight:700}
+.donet:active{transform:scale(.98)}

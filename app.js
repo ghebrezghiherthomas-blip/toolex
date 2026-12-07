@@ -1,6 +1,6 @@
 {
 'use strict';
-const APP_VERSION = '2.3.1';
+const APP_VERSION = '2.4.0';
 /* ================= Helfer ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -308,7 +308,7 @@ function seedRows(gid) {
 const KEY = 'toolex.prefs.v2', GKEY = 'toolex.group';
 let S;
 function loadPrefs() {
-  const d = {start:{src:'manual', id:'ulm-mitte', label:'Ulm-Mitte', lat:48.3984, lng:9.9916}, radius:5, rcat:'Alle', meet:''};
+  const d = {start:{src:'manual', id:'ulm-mitte', label:'Ulm-Mitte', lat:48.3984, lng:9.9916}, radius:5, rcat:'Alle', meet:'', hideDone:true};
   try {
     const p = JSON.parse(localStorage.getItem(KEY));
     if (p) return Object.assign(d, p);
@@ -318,7 +318,7 @@ function loadPrefs() {
   return d;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({start:S.start, radius:S.radius, rcat:S.rcat, meet:S.meet})); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify({start:S.start, radius:S.radius, rcat:S.rcat, meet:S.meet, hideDone:S.hideDone})); } catch (e) {}
   return true;
 }
 
@@ -337,6 +337,7 @@ const mapR = x => {
   const out = x.renter === D.uid;
   return {id:x.id, gid:x.group_id, listingId:x.listing_id, dir:out ? 'out' : 'in', from:out ? 'me' : x.renter, start:x.start_date, end:x.end_date,
     days:x.days, rent:+x.rent, fee:+x.fee, insAmt:+x.ins_amt, total:+x.total, status:x.status, handover:x.handover, ret:x.ret, created:Date.parse(x.created_at),
+    extEnd:x.ext_end || null, act:x.act_days ? {days:x.act_days, rent:+x.act_rent, fee:+x.act_fee, ins:+x.act_ins, total:+x.act_total} : null,
     snap:Object.assign({}, x.snap || {}, {owner:x.owner === D.uid ? 'me' : x.owner, price:+x.price, meet:x.meet || ''})};
 };
 
@@ -487,6 +488,16 @@ function card(l) {
 }
 const thumb = (snap) => { const s = snap.photo || snap.img; return s ? `<img src="${esc(s)}" alt="">` : ic('tool', 26, 1.6); };
 const STATUS = {angefragt:'Angefragt', bestaetigt:'Bestätigt', aktiv:'Läuft', abgeschlossen:'Abgeschlossen', abgelehnt:'Abgelehnt', storniert:'Zurückgezogen'};
+const DONE = ['abgeschlossen', 'abgelehnt', 'storniert'];
+/* Tatsächliche Mietdauer: ab Übergabe bis heute (läuft) bzw. bis zur Rückgabe */
+const runDays = r => r.handover?.at ? Math.max(1, nDays(r.handover.at, ymd(today()))) : 0;
+const overdue = r => r.status === 'aktiv' && ymd(today()) > r.end ? Math.round((today() - parse(r.end)) / 864e5) : 0;
+const amount = r => {
+  if (r.act) return r.dir === 'out' ? r.act.total : r.act.rent;
+  const n = r.status === 'aktiv' ? runDays(r) : 0;
+  if (n > r.days) { const rent = r2(n * r.snap.price); return r.dir === 'out' ? r2(rent + r2(rent * 0.1) + (r.insAmt > 0 ? n * 2 : 0)) : rent; }
+  return r.dir === 'out' ? r.total : r.rent;
+};
 
 /* ================= Startseite (Gruppen) ================= */
 function viewHome() {
@@ -509,6 +520,7 @@ function viewHome() {
       const left = Math.round((parse(r.end) - today()) / 864e5);
       const p = person(r.dir === 'out' ? r.snap.owner : r.from);
       const due = r.status === 'bestaetigt' ? `<span class="due">${ic('cal', 14)}Abholung ${fmtD(r.start)}</span>`
+        : left < 0 ? `<span class="due warn">${ic('clock', 14)}Überfällig seit ${plural(-left, 'Tag', 'Tagen')}</span>`
         : `<span class="due ${left <= 1 ? 'warn' : ''}">${ic('clock', 14)}Rückgabe ${left === 0 ? 'heute' : left === 1 ? 'morgen' : fmtD(r.end)}</span>`;
       return `<button class="rent" data-open="request:${r.id}"><span class="th">${thumb(r.snap)}</span><span><b>${esc(r.snap.model)}</b><small>${r.dir === 'out' ? 'von' : 'an'} ${esc(shortName(p.name))}</small>${due}</span></button>`;
     }).join('')}</div>` : `<div class="empty"><b>Gerade nichts ausgeliehen</b>Such dir ein Werkzeug aus der Gruppe aus.</div>`}
@@ -642,16 +654,19 @@ function viewProfile(pid) {
 function viewRequests() {
   const out = D.requests.filter(r => r.dir === 'out'), inc = D.requests.filter(r => r.dir === 'in');
   const openIn = inc.filter(r => r.status === 'angefragt').length;
-  const list = (ui.reqSeg === 'out' ? out : inc).slice().sort((a, b) => order(a) - order(b) || b.created - a.created);
+  const all = (ui.reqSeg === 'out' ? out : inc), nDone = all.filter(r => DONE.includes(r.status)).length;
+  const list = all.filter(r => !S.hideDone || !DONE.includes(r.status)).sort((a, b) => order(a) - order(b) || b.created - a.created);
+  const extIn = inc.filter(r => r.extEnd).length;
   return `<h1 class="ptitle">Anfragen</h1><p class="psub">Deine Mieten und Anfragen an deine Werkzeuge.</p>
-  <div class="seg" role="tablist"><button class="${ui.reqSeg === 'out' ? 'on' : ''}" data-seg="out" role="tab">Ich leihe (${out.length})</button><button class="${ui.reqSeg === 'in' ? 'on' : ''}" data-seg="in" role="tab">Ich verleihe${openIn ? `<span class="n">${openIn}</span>` : ` (${inc.length})`}</button></div>
-  ${list.length ? list.map(reqCard).join('') : `<div class="empty"><b>${ui.reqSeg === 'out' ? 'Noch keine Anfragen' : 'Noch keine Anfragen an dich'}</b>${ui.reqSeg === 'out' ? 'Wähle ein Werkzeug und einen Zeitraum.' : 'Stell ein Werkzeug ein – Anfragen deiner Gruppe landen hier.'}<br><button class="btn n s" style="margin-top:12px" data-act="${ui.reqSeg === 'out' ? 'toHome' : 'newListing'}">${ui.reqSeg === 'out' ? 'Katalog öffnen' : 'Werkzeug einstellen'}</button></div>`}`;
+  <div class="seg" role="tablist"><button class="${ui.reqSeg === 'out' ? 'on' : ''}" data-seg="out" role="tab">Ich leihe (${out.length})</button><button class="${ui.reqSeg === 'in' ? 'on' : ''}" data-seg="in" role="tab">Ich verleihe${openIn + extIn ? `<span class="n">${openIn + extIn}</span>` : ` (${inc.length})`}</button></div>
+  ${nDone ? `<button class="donet" data-act="toggleDone">${ic(S.hideDone ? 'chevD' : 'x', 16)}${S.hideDone ? `${plural(nDone, 'erledigter Auftrag', 'erledigte Aufträge')} ausgeblendet – einblenden` : 'Erledigte ausblenden'}</button>` : ''}
+  ${list.length ? list.map(reqCard).join('') : all.length ? `<div class="empty"><b>Keine offenen Aufträge</b>Alles erledigt.</div>` : `<div class="empty"><b>${ui.reqSeg === 'out' ? 'Noch keine Anfragen' : 'Noch keine Anfragen an dich'}</b>${ui.reqSeg === 'out' ? 'Wähle ein Werkzeug und einen Zeitraum.' : 'Stell ein Werkzeug ein – Anfragen deiner Gruppe landen hier.'}<br><button class="btn n s" style="margin-top:12px" data-act="${ui.reqSeg === 'out' ? 'toHome' : 'newListing'}">${ui.reqSeg === 'out' ? 'Katalog öffnen' : 'Werkzeug einstellen'}</button></div>`}`;
 }
 const order = r => ({angefragt:0, bestaetigt:1, aktiv:2, abgeschlossen:3, abgelehnt:4, storniert:4}[r.status]);
 function reqCard(r) {
   const p = person(r.dir === 'out' ? r.snap.owner : r.from);
   return `<button class="req" data-open="request:${r.id}"><span class="th">${thumb(r.snap)}</span><span><b>${esc(r.snap.model)}</b><small>${r.dir === 'out' ? 'von' : 'für'} ${esc(p.name)} · ${fmtD(r.start)}${r.start !== r.end ? ' – ' + fmtD(r.end) : ''}</small>
-    <span class="rr"><span class="st ${r.status}">${STATUS[r.status]}</span><b style="font-size:15px">${eur(r.dir === 'out' ? r.total : r.rent)}</b></span></span></button>`;
+    <span class="rr"><span class="st ${r.status}">${STATUS[r.status]}</span>${r.extEnd ? `<span class="st ext">Verlängerung?</span>` : ''}${overdue(r) ? `<span class="st late">Überfällig</span>` : ''}<b style="font-size:15px">${eur(amount(r))}</b></span></span></button>`;
 }
 function viewRequest(id) {
   const r = D.requests.find(x => x.id === id);
@@ -666,11 +681,32 @@ function viewRequest(id) {
   if (r.status === 'angefragt' && out) acts = `<p class="hint">${ic('clock', 16)}<span>${esc(p.name.split(' ')[0])} wurde benachrichtigt und bestätigt in der Regel schnell.</span></p><button class="btn o w" data-act="withdraw" data-id="${r.id}">Anfrage zurückziehen</button>`;
   if (r.status === 'bestaetigt') acts = `<button class="btn n w" data-act="proto" data-kind="handover" data-id="${r.id}">${ic('camera', 18)}Übergabe erfassen</button>`;
   if (r.status === 'aktiv') acts = `<button class="btn g w" data-act="proto" data-kind="ret" data-id="${r.id}">${ic('check', 18)}Rückgabe erfassen</button>`;
+  /* Verlängerung */
+  let ext = '';
+  if (['bestaetigt', 'aktiv'].includes(r.status)) {
+    const xd = r.extEnd ? nDays(r.start, r.extEnd) - r.days : 0, xr = r2(xd * r.snap.price);
+    if (r.extEnd && out) ext = `<div class="box ext"><h3>${ic('clock', 18)}Verlängerung angefragt</h3><p class="hint" style="margin:0 0 10px">${ic('info', 16)}<span>Bis ${fmtD(r.extEnd)} (+ ${plural(xd, 'Tag', 'Tage')}). ${esc(firstName(p.name))} muss noch zustimmen.</span></p><button class="btn o w" data-act="extCancel" data-id="${r.id}">Verlängerung zurückziehen</button></div>`;
+    else if (r.extEnd) ext = `<div class="box ext"><h3>${ic('clock', 18)}Verlängerung angefragt</h3><p class="psub" style="margin:0 0 10px">${esc(firstName(p.name))} möchte bis <b>${fmtD(r.extEnd)}</b> verlängern – ${plural(xd, 'Tag', 'Tage')} mehr, du erhältst ${eur(xr)} zusätzlich.</p><div class="row2"><button class="btn r" data-act="extDecline" data-id="${r.id}">${ic('x', 18)}Ablehnen</button><button class="btn g" data-act="extAccept" data-id="${r.id}">${ic('check', 18)}Annehmen</button></div></div>`;
+    else if (out) acts += `<button class="btn o w" style="margin-top:10px" data-act="extend" data-id="${r.id}">${ic('cal', 18)}Mietdauer verlängern</button>`;
+  }
+  const late = overdue(r), rd = r.status === 'aktiv' ? runDays(r) : 0;
+  const period = `<div class="kv"><span>Abholung geplant</span><b>${fmtD(r.start)}</b></div><div class="kv"><span>Rückgabe geplant</span><b>${fmtD(r.end)}</b></div><div class="kv"><span>Gebucht</span><b>${plural(r.days, 'Tag', 'Tage')}</b></div>`
+    + (r.handover?.at ? `<div class="kv"><span>Übergeben am</span><b>${fmtD(r.handover.at)}</b></div>` : '')
+    + (r.ret?.at ? `<div class="kv"><span>Zurückgegeben am</span><b>${fmtD(r.ret.at)}</b></div>` : '')
+    + (r.act ? `<div class="kv tot"><span>Tatsächliche Mietdauer</span><b>${plural(r.act.days, 'Tag', 'Tage')}</b></div>` : '')
+    + (rd ? `<div class="kv tot"><span>Bisherige Mietdauer</span><b>${plural(rd, 'Tag', 'Tage')}</b></div>` : '')
+    + (late ? `<p class="hint warn">${ic('clock', 16)}<span>Rückgabe ist seit ${plural(late, 'Tag', 'Tagen')} überfällig. Abgerechnet wird nach tatsächlicher Dauer${out ? ' – oder frag eine Verlängerung an' : ''}.</span></p>` : '');
+  const ins = r.insAmt > 0;
+  const costs = r.act
+    ? `<p class="psub" style="margin:0 0 6px">Abgerechnet nach tatsächlicher Dauer${r.act.days !== r.days ? ` (gebucht waren ${plural(r.days, 'Tag', 'Tage')}: ${eur(out ? r.total : r.rent)})` : ''}.</p>${bill(r.act.days, r.snap.price, ins, !out)}`
+    : rd > r.days ? `<p class="psub" style="margin:0 0 6px">Stand heute nach ${plural(rd, 'Tag', 'Tagen')} – gebucht waren ${plural(r.days, 'Tag', 'Tage')}.</p>${bill(rd, r.snap.price, ins, !out)}`
+    : bill(r.days, r.snap.price, ins, !out) + (r.status === 'aktiv' ? `<p class="hint">${ic('info', 16)}<span>Abgerechnet wird nach der tatsächlichen Dauer von der Übergabe bis zur Rückgabe.</span></p>` : '');
   return `<div class="dbar" style="margin-bottom:14px"><button class="rb" data-act="back" aria-label="Zurück">${ic('back', 20)}</button><span class="st ${r.status}">${STATUS[r.status]}</span></div>
   <button class="req" data-open="listing:${esc(r.listingId)}" style="box-shadow:none"><span class="th">${thumb(r.snap)}</span><span><b style="font-size:18px">${esc(r.snap.model)}</b><small>${esc(r.snap.brand)} · ${eur(r.snap.price)}/Tag</small><small>${out ? 'Verleiher' : 'Mieter'}: <b style="display:inline;font-size:12.5px">${esc(p.name)}</b></small></span></button>
   ${stepIdx >= 0 ? `<div class="box"><div class="steps">${steps}</div></div>` : ''}
-  <div class="box"><h3>${ic('cal', 18)}Zeitraum</h3><div class="kv"><span>Abholung</span><b>${fmtD(r.start)}</b></div><div class="kv"><span>Rückgabe</span><b>${fmtD(r.end)}</b></div><div class="kv"><span>Dauer</span><b>${plural(r.days, 'Tag', 'Tage')}</b></div></div>
-  <div class="box"><h3>Kosten</h3>${bill(r.days, r.snap.price, r.insAmt > 0, !out)}</div>
+  ${ext}
+  <div class="box"><h3>${ic('cal', 18)}Zeitraum</h3>${period}</div>
+  <div class="box"><h3>Kosten</h3>${costs}</div>
   <div class="box"><h3>${ic('pin', 18)}Treffpunkt</h3>${confirmed
     ? `<div class="meet open">${ic('pin', 22)}<span><b>${esc(r.snap.meet || 'Wird noch abgestimmt')}</b>${esc(place(out ? getL(r.listingId)?.place || p.place : getL(r.listingId)?.place || person('me').place).label)}</span></div>`
     : `<div class="meet lock">${ic('lock', 22)}<span><b>Wird nach Bestätigung angezeigt</b>${r.status !== 'angefragt' ? 'Diese Anfrage ist nicht aktiv.' : out ? 'Bis dahin siehst du nur das ungefähre Abholgebiet.' : 'Du legst ihn beim Bestätigen fest.'}</span></div>`}</div>
@@ -1106,6 +1142,11 @@ function doAct(a, d, btn) {
     case 'decline': return ask('Anfrage ablehnen?', `${person(r.from).name} bekommt eine Absage für ${r.snap.model}.`, 'Ablehnen', true, () => setStatus('abgelehnt', 'Anfrage abgelehnt', 'x'));
     case 'withdraw': return ask('Anfrage zurückziehen?', 'Der Zeitraum wird wieder freigegeben.', 'Zurückziehen', true, () => setStatus('storniert', 'Anfrage zurückgezogen', 'x'));
     case 'proto': return openProto(d.id, d.kind);
+    case 'toggleDone': S.hideDone = !S.hideDone; save(); return render();
+    case 'extend': return openExtend(r);
+    case 'extCancel': return ask('Verlängerung zurückziehen?', 'Es bleibt beim bisherigen Rückgabedatum.', 'Zurückziehen', true, () => setExt(r, {ext_end:null}, 'Verlängerung zurückgezogen', 'x'));
+    case 'extDecline': return ask('Verlängerung ablehnen?', `${person(r.from).name} muss das Werkzeug wie geplant am ${fmtD(r.end)} zurückgeben.`, 'Ablehnen', true, () => setExt(r, {ext_end:null}, 'Verlängerung abgelehnt', 'x'));
+    case 'extAccept': return setExt(r, {end_date:r.extEnd}, 'Verlängerung angenommen');
     case 'delListing': return delListing(d.id);
     case 'editName': return editName();
     case 'checkUpdate': return checkUpdate(true);
@@ -1121,6 +1162,50 @@ function doAct(a, d, btn) {
     case 'onJoin': return joinGroup($('#gcode').value, btn);
     case 'retry': location.reload(); return;
   }
+}
+function setExt(r, patch, msg, icon) {
+  return run(null, async () => {
+    try { await q(sb.from('bookings').update(patch).eq('id', r.id)); }
+    catch (e) { if (e.code === '23P01') { toast('Der Zeitraum ist inzwischen belegt', 'info'); return; } throw e; }
+    await reload(); render(); toast(msg, icon);
+  });
+}
+/* Verlängerung: neues Rückgabedatum wählen (nur freie Tage direkt im Anschluss) */
+function openExtend(r) {
+  const own = new Set(); for (let d = parse(r.start); d <= parse(r.end); d = addD(d, 1)) own.add(ymd(d));
+  const booked = new Set([...bookedSet(r.listingId)].filter(x => !own.has(x)));
+  let limit = r.end; for (let i = 1; i <= 90; i++) { const ds = ymd(addD(parse(r.end), i)); if (booked.has(ds)) break; limit = ds; }
+  if (limit === r.end) return ask('Keine Verlängerung möglich', 'Direkt nach deinem Rückgabetermin ist das Werkzeug schon belegt.', 'OK', false, () => {}, true);
+  let pick = null, m = new Date(parse(r.end).getFullYear(), parse(r.end).getMonth(), 1);
+  const s = sheet('Mietdauer verlängern', `<p class="psub" style="margin:0 0 4px">${esc(r.snap.model)} · bisher bis ${fmtD(r.end)}</p><div id="calw"></div><div class="bill" id="bill"></div>
+    <p class="hint">${ic('info', 16)}<span>${esc(firstName(person(r.snap.owner).name))} muss der Verlängerung zustimmen. Bis dahin gilt das bisherige Rückgabedatum.</span></p>`,
+    `<button class="btn g w" id="xOk" disabled>Verlängerung anfragen</button>`);
+  const el = s.el;
+  const draw = () => {
+    const y = m.getFullYear(), mo = m.getMonth(), first = (new Date(y, mo, 1).getDay() + 6) % 7, dim = new Date(y, mo + 1, 0).getDate();
+    let cells = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(w => `<div class="wd">${w}</div>`).join('') + '<div></div>'.repeat(first);
+    for (let d = 1; d <= dim; d++) {
+      const ds = ymd(new Date(y, mo, d)), mine = own.has(ds), ok = ds > r.end && ds <= limit, bk = booked.has(ds);
+      const inr = pick && ds > r.end && ds < pick;
+      cells += `<button data-d="${ds}" class="${bk ? 'bk' : ''} ${mine ? 'mid' : ''} ${ds === pick ? 'sel' : ''} ${inr ? 'mid' : ''}" ${ok ? '' : 'disabled'} aria-label="${d}. ${MON[mo]}">${d}</button>`;
+    }
+    const first0 = new Date(parse(r.end).getFullYear(), parse(r.end).getMonth(), 1), last0 = new Date(parse(limit).getFullYear(), parse(limit).getMonth(), 1);
+    $('#calw', el).innerHTML = `<div class="calh"><button data-m="-1" ${m > first0 ? '' : 'disabled'} aria-label="Voriger Monat">${ic('chevL', 20)}</button><b>${MON[mo]} ${y}</b><button data-m="1" ${m < last0 ? '' : 'disabled'} aria-label="Nächster Monat">${ic('chevR', 20)}</button></div><div class="cal">${cells}</div>`;
+    const xd = pick ? nDays(r.end, pick) - 1 : 0, nd = r.days + xd;
+    $('#bill', el).innerHTML = pick ? `<div class="kv"><span>Neue Rückgabe</span><b>${fmtD(pick)}</b></div><div class="kv"><span>Zusätzlich</span><b>${plural(xd, 'Tag', 'Tage')}</b></div>${bill(nd, r.snap.price, r.insAmt > 0)}`
+      : `<p class="hint" style="margin:6px 0">${ic('cal', 16)}<span>Tippe auf den neuen letzten Miettag. Möglich bis ${fmtD(limit)}.</span></p>`;
+    $('#xOk', el).disabled = !pick;
+  };
+  el.addEventListener('click', e => {
+    const mb = e.target.closest('[data-m]'); if (mb && !mb.disabled) { m = new Date(m.getFullYear(), m.getMonth() + +mb.dataset.m, 1); draw(); return; }
+    const db = e.target.closest('[data-d]'); if (!db || db.disabled) return;
+    pick = db.dataset.d; draw();
+  });
+  $('#xOk', el).addEventListener('click', e => run(e.currentTarget, async () => {
+    await q(sb.from('bookings').update({ext_end:pick}).eq('id', r.id));
+    s.close(); await reload(); render(); toast(`Verlängerung bis ${fmtD(pick)} angefragt`);
+  }));
+  draw();
 }
 function openConfirm(r) {
   const s = sheet('Anfrage bestätigen', `<p class="psub" style="margin:0 0 10px">${esc(person(r.from).name)} möchte <b>${esc(r.snap.model)}</b> von ${fmtD(r.start)} bis ${fmtD(r.end)} leihen.</p>
@@ -1256,6 +1341,12 @@ function onBooking(p) {
       aktiv:`Übergabe von ${n.snap?.model || 'Werkzeug'} erfasst`, abgeschlossen:`Rückgabe von ${n.snap?.model || 'Werkzeug'} erfasst`}[n.status];
     const by = {bestaetigt:n.owner, abgelehnt:n.owner, storniert:n.renter, aktiv:n.handover?.by, abgeschlossen:n.ret?.by}[n.status];
     if (msg && by && by !== D.uid) toast(msg, n.status === 'abgelehnt' || n.status === 'storniert' ? 'x' : 'check');
+  }
+  if (p.eventType === 'UPDATE' && old && old.status === n.status) {
+    const model = n.snap?.model || 'Werkzeug';
+    if (n.ext_end && !old.extEnd && n.owner === D.uid) toast(`${firstName(person(n.renter).name)} möchte ${model} bis ${fmtD(n.ext_end)} verlängern`, 'inbox');
+    if (old.extEnd && n.end_date !== old.end && n.renter === D.uid) toast(`Verlängerung bis ${fmtD(n.end_date)} angenommen`, 'check');
+    if (old.extEnd && !n.ext_end && n.end_date === old.end && n.renter === D.uid) toast(`Verlängerung für ${model} wurde abgelehnt`, 'x');
   }
   soon();
 }
