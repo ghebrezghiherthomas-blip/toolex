@@ -1,6 +1,6 @@
 {
 'use strict';
-const APP_VERSION = '2.5.0';
+const APP_VERSION = '2.6.0';
 /* ================= Helfer ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -309,7 +309,7 @@ function seedRows(gid) {
 const KEY = 'toolex.prefs.v2', GKEY = 'toolex.group';
 let S;
 function loadPrefs() {
-  const d = {start:{src:'manual', id:'ulm-mitte', label:'Ulm-Mitte', lat:48.3984, lng:9.9916}, radius:5, rcat:'Alle', meet:'', hideDone:true};
+  const d = {start:{src:'manual', id:'ulm-mitte', label:'Ulm-Mitte', lat:48.3984, lng:9.9916}, radius:5, rcat:'Alle', meet:'', hideDone:true, solo:false};
   try {
     const p = JSON.parse(localStorage.getItem(KEY));
     if (p) return Object.assign(d, p);
@@ -319,7 +319,7 @@ function loadPrefs() {
   return d;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({start:S.start, radius:S.radius, rcat:S.rcat, meet:S.meet, hideDone:S.hideDone})); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify({start:S.start, radius:S.radius, rcat:S.rcat, meet:S.meet, hideDone:S.hideDone, solo:S.solo})); } catch (e) {}
   return true;
 }
 
@@ -504,12 +504,14 @@ const thumb = (snap) => { const s = snap.photo || snap.img; return s ? `<img src
 const STATUS = {angefragt:'Angefragt', bestaetigt:'Bestätigt', aktiv:'Läuft', abgeschlossen:'Abgeschlossen', abgelehnt:'Abgelehnt', storniert:'Zurückgezogen'};
 const DONE = ['abgeschlossen', 'abgelehnt', 'storniert'];
 /* Tatsächliche Mietdauer: ab Übergabe bis heute (läuft) bzw. bis zur Rückgabe */
-const runDays = r => r.handover?.at ? Math.max(1, nDays(r.handover.at, ymd(today()))) : 0;
-const overdue = r => r.status === 'aktiv' && ymd(today()) > r.end ? Math.round((today() - parse(r.end)) / 864e5) : 0;
+const runDays = r => r.handover?.at ? Math.max(1, nDays(r.handover.at, r.ret?.at || ymd(today()))) : 0;
+const overdue = r => r.status === 'aktiv' && !r.ret && ymd(today()) > r.end ? Math.round((today() - parse(r.end)) / 864e5) : 0;
+/* Rückgabe erfasst, wartet auf Bestätigung: 'me' = ich muss bestätigen, 'other' = die andere Seite */
+const retWait = r => r.status === 'aktiv' && r.ret ? (r.ret.by === D.uid ? 'other' : 'me') : '';
 const amount = r => {
   if (r.act) return r.dir === 'out' ? r.act.total : r.act.rent;
   const n = r.status === 'aktiv' ? runDays(r) : 0;
-  if (n > r.days) { const rent = r2(n * r.snap.price); return r.dir === 'out' ? r2(rent + r2(rent * 0.1) + (r.insAmt > 0 ? n * 2 : 0)) : rent; }
+  if (n && (n > r.days || r.ret)) { const rent = r2(n * r.snap.price); return r.dir === 'out' ? r2(rent + r2(rent * 0.1) + (r.insAmt > 0 ? n * 2 : 0)) : rent; }
   return r.dir === 'out' ? r.total : r.rent;
 };
 
@@ -518,7 +520,7 @@ function viewHome() {
   const rents = D.requests.filter(r => r.status === 'aktiv' || (r.status === 'bestaetigt')).sort((a, b) => a.end.localeCompare(b.end));
   const feat = visible().filter(l => l.owner !== 'me' && (l.img || l.photo)).sort((a, b) => b.created - a.created)[0];
   return `<div class="top">
-    <button class="pill" data-act="group"><span class="gi">${ic('users', 18)}</span><span class="gn">${esc(grp()?.name || 'Gruppe')}</span>${ic('chevD', 16)}</button>
+    <button class="pill" data-act="group"><span class="gi">${ic('users', 18)}</span><span class="gn">${esc(grp()?.name || 'Keine Gruppe')}</span>${ic('chevD', 16)}</button>
     <button class="loc" data-act="location" aria-label="Ausgangspunkt ändern">${ic(S.start.src === 'gps' ? 'gps' : 'pin', 16)}<span>${esc(S.start.label)}</span></button>
   </div>
   <h1 class="hero-t">Leihen.<br><em>Loslegen.</em></h1>
@@ -526,18 +528,20 @@ function viewHome() {
   <div class="chips" id="cats">${CATS.map(c => `<button class="chip ${ui.cat === c ? 'on' : ''}" data-cat="${c}">${catIc(c)}${c}</button>`).join('')}</div>
   <div id="homeTop" ${ui.q ? 'hidden' : ''}>
     ${feat ? `<button class="feat" data-open="listing:${esc(feat.id)}">
-      <div class="ft"><span class="tag">${ic('spark', 14)}Neu in der Gruppe</span><h3>${esc(feat.model)}</h3><p>${esc(feat.brand)} · ${eur(priceOf(feat))}/Tag · von ${esc(firstName(person(feat.owner).name))}</p><span class="go">Ansehen ${ic('chevR', 16, 2.4)}</span></div>
+      <div class="ft"><span class="tag">${ic('spark', 14)}${feat.ext ? 'Neu in der Nähe' : 'Neu in der Gruppe'}</span><h3>${esc(feat.model)}</h3><p>${esc(feat.brand)} · ${eur(priceOf(feat))}/Tag · von ${esc(firstName(person(feat.owner).name))}</p><span class="go">Ansehen ${ic('chevR', 16, 2.4)}</span></div>
       <div class="fi"><img src="${esc(feat.photo || feat.img)}" alt="${esc(feat.model)}"></div>
-    </button>` : `<div class="empty"><b>Noch keine Angebote von anderen</b>Lade Freunde in „${esc(grp()?.name || 'deine Gruppe')}“ ein – tippe oben auf den Gruppennamen.<br><button class="btn n s" style="margin-top:12px" data-act="group">${ic('users', 18)}Freunde einladen</button></div>`}
+    </button>` : !D.gid ? `<div class="empty"><b>Noch keine öffentlichen Angebote</b>Gründe eine Gruppe und lade Freunde ein – dann teilt ihr euer Werkzeug.<br><button class="btn n s" style="margin-top:12px" data-act="group">${ic('users', 18)}Gruppe gründen</button></div>` : `<div class="empty"><b>Noch keine Angebote von anderen</b>Lade Freunde in „${esc(grp()?.name || 'deine Gruppe')}“ ein – tippe oben auf den Gruppennamen.<br><button class="btn n s" style="margin-top:12px" data-act="group">${ic('users', 18)}Freunde einladen</button></div>`}
     <h2 class="h2">Laufende Mieten <small>${rents.length ? plural(rents.length, 'Miete', 'Mieten') : ''}</small></h2>
     ${rents.length ? `<div class="rents">${rents.map(r => {
       const left = Math.round((parse(r.end) - today()) / 864e5);
       const p = person(r.dir === 'out' ? r.snap.owner : r.from);
       const due = r.status === 'bestaetigt' ? `<span class="due">${ic('cal', 14)}Abholung ${fmtD(r.start)}</span>`
+        : retWait(r) === 'me' ? `<span class="due warn">${ic('check', 14)}Rückgabe bestätigen</span>`
+        : retWait(r) === 'other' ? `<span class="due">${ic('clock', 14)}Bestätigung offen</span>`
         : left < 0 ? `<span class="due warn">${ic('clock', 14)}Überfällig seit ${plural(-left, 'Tag', 'Tagen')}</span>`
         : `<span class="due ${left <= 1 ? 'warn' : ''}">${ic('clock', 14)}Rückgabe ${left === 0 ? 'heute' : left === 1 ? 'morgen' : fmtD(r.end)}</span>`;
       return `<button class="rent" data-open="request:${r.id}"><span class="th">${thumb(r.snap)}</span><span><b>${esc(r.snap.model)}</b><small>${r.dir === 'out' ? 'von' : 'an'} ${esc(shortName(p.name))}</small>${due}</span></button>`;
-    }).join('')}</div>` : `<div class="empty"><b>Gerade nichts ausgeliehen</b>Such dir ein Werkzeug aus der Gruppe aus.</div>`}
+    }).join('')}</div>` : `<div class="empty"><b>Gerade nichts ausgeliehen</b>${D.gid ? 'Such dir ein Werkzeug aus der Gruppe aus.' : 'Such dir ein öffentliches Gerät aus.'}</div>`}
   </div>
   <h2 class="h2" id="gridTitle"></h2>
   <div class="grid" id="grid"></div>
@@ -547,7 +551,7 @@ function homeGrid() {
   const q = ui.q.trim().toLowerCase().replace(/\s+/g, ' ');
   const items = visible().filter(l => (ui.cat === 'Alle' || l.cat === ui.cat) &&
     (!q || `${l.brand} ${l.model} ${l.type} ${l.cat} ${person(l.owner).name}`.toLowerCase().includes(q))).sort((a, b) => dist(a) - dist(b));
-  $('#gridTitle').innerHTML = `${q ? 'Suchergebnisse' : D.pub.length ? 'Angebote in der Gruppe und öffentlich' : 'Angebote in der Gruppe'} <small>${plural(items.length, 'Angebot', 'Angebote')}</small>`;
+  $('#gridTitle').innerHTML = `${q ? 'Suchergebnisse' : !D.gid ? 'Öffentliche Angebote' : D.pub.length ? 'Angebote in der Gruppe und öffentlich' : 'Angebote in der Gruppe'} <small>${plural(items.length, 'Angebot', 'Angebote')}</small>`;
   $('#grid').innerHTML = items.length ? items.map(card).join('') : `<div class="empty" style="grid-column:1/-1"><b>Nichts gefunden</b>Versuch es mit einem anderen Begriff oder einer anderen Kategorie.</div>`;
   const ht = $('#homeTop'); if (ht) ht.hidden = !!q;
 }
@@ -670,9 +674,9 @@ function viewRequests() {
   const openIn = inc.filter(r => r.status === 'angefragt').length;
   const all = (ui.reqSeg === 'out' ? out : inc), nDone = all.filter(r => DONE.includes(r.status)).length;
   const list = all.filter(r => !S.hideDone || !DONE.includes(r.status)).sort((a, b) => order(a) - order(b) || b.created - a.created);
-  const extIn = inc.filter(r => r.extEnd).length;
+  const extIn = inc.filter(r => r.extEnd || retWait(r) === 'me').length, outWait = out.filter(r => retWait(r) === 'me').length;
   return `<h1 class="ptitle">Anfragen</h1><p class="psub">Deine Mieten und Anfragen an deine Werkzeuge.</p>
-  <div class="seg" role="tablist"><button class="${ui.reqSeg === 'out' ? 'on' : ''}" data-seg="out" role="tab">Ich leihe (${out.length})</button><button class="${ui.reqSeg === 'in' ? 'on' : ''}" data-seg="in" role="tab">Ich verleihe${openIn + extIn ? `<span class="n">${openIn + extIn}</span>` : ` (${inc.length})`}</button></div>
+  <div class="seg" role="tablist"><button class="${ui.reqSeg === 'out' ? 'on' : ''}" data-seg="out" role="tab">Ich leihe${outWait ? `<span class="n">${outWait}</span>` : ` (${out.length})`}</button><button class="${ui.reqSeg === 'in' ? 'on' : ''}" data-seg="in" role="tab">Ich verleihe${openIn + extIn ? `<span class="n">${openIn + extIn}</span>` : ` (${inc.length})`}</button></div>
   ${nDone ? `<button class="donet" data-act="toggleDone">${ic(S.hideDone ? 'chevD' : 'x', 16)}${S.hideDone ? `${plural(nDone, 'erledigter Auftrag', 'erledigte Aufträge')} ausgeblendet – einblenden` : 'Erledigte ausblenden'}</button>` : ''}
   ${list.length ? list.map(reqCard).join('') : all.length ? `<div class="empty"><b>Keine offenen Aufträge</b>Alles erledigt.</div>` : `<div class="empty"><b>${ui.reqSeg === 'out' ? 'Noch keine Anfragen' : 'Noch keine Anfragen an dich'}</b>${ui.reqSeg === 'out' ? 'Wähle ein Werkzeug und einen Zeitraum.' : 'Stell ein Werkzeug ein – Anfragen deiner Gruppe landen hier.'}<br><button class="btn n s" style="margin-top:12px" data-act="${ui.reqSeg === 'out' ? 'toHome' : 'newListing'}">${ui.reqSeg === 'out' ? 'Katalog öffnen' : 'Werkzeug einstellen'}</button></div>`}`;
 }
@@ -680,7 +684,7 @@ const order = r => ({angefragt:0, bestaetigt:1, aktiv:2, abgeschlossen:3, abgele
 function reqCard(r) {
   const p = person(r.dir === 'out' ? r.snap.owner : r.from);
   return `<button class="req" data-open="request:${r.id}"><span class="th">${thumb(r.snap)}</span><span><b>${esc(r.snap.model)}</b><small>${r.dir === 'out' ? 'von' : 'für'} ${esc(p.name)} · ${fmtD(r.start)}${r.start !== r.end ? ' – ' + fmtD(r.end) : ''}</small>
-    <span class="rr"><span class="st ${r.status}">${STATUS[r.status]}</span>${r.extEnd ? `<span class="st ext">Verlängerung?</span>` : ''}${overdue(r) ? `<span class="st late">Überfällig</span>` : ''}<b style="font-size:15px">${eur(amount(r))}</b></span></span></button>`;
+    <span class="rr"><span class="st ${r.status}">${STATUS[r.status]}</span>${retWait(r) === 'me' ? `<span class="st ext">Rückgabe bestätigen</span>` : retWait(r) === 'other' ? `<span class="st ext">Bestätigung offen</span>` : ''}${r.extEnd ? `<span class="st ext">Verlängerung?</span>` : ''}${overdue(r) ? `<span class="st late">Überfällig</span>` : ''}<b style="font-size:15px">${eur(amount(r))}</b></span></span></button>`;
 }
 function viewRequest(id) {
   const r = D.requests.find(x => x.id === id);
@@ -694,10 +698,13 @@ function viewRequest(id) {
   if (r.status === 'angefragt' && !out) acts = `<div class="row2"><button class="btn r" data-act="decline" data-id="${r.id}">${ic('x', 18)}Ablehnen</button><button class="btn g" data-act="confirm" data-id="${r.id}">${ic('check', 18)}Bestätigen</button></div>`;
   if (r.status === 'angefragt' && out) acts = `<p class="hint">${ic('clock', 16)}<span>${esc(p.name.split(' ')[0])} wurde benachrichtigt und bestätigt in der Regel schnell.</span></p><button class="btn o w" data-act="withdraw" data-id="${r.id}">Anfrage zurückziehen</button>`;
   if (r.status === 'bestaetigt') acts = `<button class="btn n w" data-act="proto" data-kind="handover" data-id="${r.id}">${ic('camera', 18)}Übergabe erfassen</button>`;
-  if (r.status === 'aktiv') acts = `<button class="btn g w" data-act="proto" data-kind="ret" data-id="${r.id}">${ic('check', 18)}Rückgabe erfassen</button>`;
+  const rw = retWait(r);
+  if (r.status === 'aktiv' && !rw) acts = `<button class="btn g w" data-act="proto" data-kind="ret" data-id="${r.id}">${ic('check', 18)}Rückgabe erfassen</button><p class="hint">${ic('info', 16)}<span>Danach bestätigt ${esc(firstName(p.name))} die Rückgabe – erst dann ist die Miete abgeschlossen.</span></p>`;
+  if (rw === 'other') acts = `<p class="hint warn">${ic('clock', 16)}<span>Du hast die Rückgabe am ${fmtD(r.ret.at)} erfasst. ${esc(firstName(p.name))} muss sie noch bestätigen.</span></p><button class="btn o w" style="margin-top:10px" data-act="retUndo" data-id="${r.id}">Erfassung zurücknehmen</button>`;
+  if (rw === 'me') acts = `<div class="box ext" style="margin:0"><h3>${ic('check', 18)}Rückgabe bestätigen</h3><p class="psub" style="margin:0 0 10px">${esc(firstName(p.name))} hat die Rückgabe am <b>${fmtD(r.ret.at)}</b> erfasst – Zustand: <b>${esc(r.ret.cond || '–')}</b>. Stimmt das?</p><button class="btn g w" data-act="retOk" data-id="${r.id}">${ic('check', 18)}Rückgabe bestätigen</button><p class="hint">${ic('info', 16)}<span>Stimmt etwas nicht? Klärt es direkt miteinander, bevor du bestätigst.</span></p></div>`;
   /* Verlängerung */
   let ext = '';
-  if (['bestaetigt', 'aktiv'].includes(r.status)) {
+  if (['bestaetigt', 'aktiv'].includes(r.status) && !r.ret) {
     const xd = r.extEnd ? nDays(r.start, r.extEnd) - r.days : 0, xr = r2(xd * r.snap.price);
     if (r.extEnd && out) ext = `<div class="box ext"><h3>${ic('clock', 18)}Verlängerung angefragt</h3><p class="hint" style="margin:0 0 10px">${ic('info', 16)}<span>Bis ${fmtD(r.extEnd)} (+ ${plural(xd, 'Tag', 'Tage')}). ${esc(firstName(p.name))} muss noch zustimmen.</span></p><button class="btn o w" data-act="extCancel" data-id="${r.id}">Verlängerung zurückziehen</button></div>`;
     else if (r.extEnd) ext = `<div class="box ext"><h3>${ic('clock', 18)}Verlängerung angefragt</h3><p class="psub" style="margin:0 0 10px">${esc(firstName(p.name))} möchte bis <b>${fmtD(r.extEnd)}</b> verlängern – ${plural(xd, 'Tag', 'Tage')} mehr, du erhältst ${eur(xr)} zusätzlich.</p><div class="row2"><button class="btn r" data-act="extDecline" data-id="${r.id}">${ic('x', 18)}Ablehnen</button><button class="btn g" data-act="extAccept" data-id="${r.id}">${ic('check', 18)}Annehmen</button></div></div>`;
@@ -707,13 +714,14 @@ function viewRequest(id) {
   const period = `<div class="kv"><span>Abholung geplant</span><b>${fmtD(r.start)}</b></div><div class="kv"><span>Rückgabe geplant</span><b>${fmtD(r.end)}</b></div><div class="kv"><span>Gebucht</span><b>${plural(r.days, 'Tag', 'Tage')}</b></div>`
     + (r.handover?.at ? `<div class="kv"><span>Übergeben am</span><b>${fmtD(r.handover.at)}</b></div>` : '')
     + (r.ret?.at ? `<div class="kv"><span>Zurückgegeben am</span><b>${fmtD(r.ret.at)}</b></div>` : '')
+    + (r.ret && r.status === 'abgeschlossen' && r.ret.ok_by ? `<div class="kv"><span>Bestätigt von</span><b>${esc(firstName(person(r.ret.ok_by).name))}</b></div>` : '')
     + (r.act ? `<div class="kv tot"><span>Tatsächliche Mietdauer</span><b>${plural(r.act.days, 'Tag', 'Tage')}</b></div>` : '')
-    + (rd ? `<div class="kv tot"><span>Bisherige Mietdauer</span><b>${plural(rd, 'Tag', 'Tage')}</b></div>` : '')
+    + (rd ? `<div class="kv tot"><span>${r.ret ? 'Mietdauer' : 'Bisherige Mietdauer'}</span><b>${plural(rd, 'Tag', 'Tage')}</b></div>` : '')
     + (late ? `<p class="hint warn">${ic('clock', 16)}<span>Rückgabe ist seit ${plural(late, 'Tag', 'Tagen')} überfällig. Abgerechnet wird nach tatsächlicher Dauer${out ? ' – oder frag eine Verlängerung an' : ''}.</span></p>` : '');
   const ins = r.insAmt > 0;
   const costs = r.act
     ? `<p class="psub" style="margin:0 0 6px">Abgerechnet nach tatsächlicher Dauer${r.act.days !== r.days ? ` (gebucht waren ${plural(r.days, 'Tag', 'Tage')}: ${eur(out ? r.total : r.rent)})` : ''}.</p>${bill(r.act.days, r.snap.price, ins, !out)}`
-    : rd > r.days ? `<p class="psub" style="margin:0 0 6px">Stand heute nach ${plural(rd, 'Tag', 'Tagen')} – gebucht waren ${plural(r.days, 'Tag', 'Tage')}.</p>${bill(rd, r.snap.price, ins, !out)}`
+    : rd && (rd > r.days || r.ret) ? `<p class="psub" style="margin:0 0 6px">${r.ret ? `Abrechnung bis zur Rückgabe am ${fmtD(r.ret.at)}` : 'Stand heute'} nach ${plural(rd, 'Tag', 'Tagen')} – gebucht waren ${plural(r.days, 'Tag', 'Tage')}.</p>${bill(rd, r.snap.price, ins, !out)}`
     : bill(r.days, r.snap.price, ins, !out) + (r.status === 'aktiv' ? `<p class="hint">${ic('info', 16)}<span>Abgerechnet wird nach der tatsächlichen Dauer von der Übergabe bis zur Rückgabe.</span></p>` : '');
   return `<div class="dbar" style="margin-bottom:14px"><button class="rb" data-act="back" aria-label="Zurück">${ic('back', 20)}</button><span class="st ${r.status}">${STATUS[r.status]}</span></div>
   <button class="req" data-open="listing:${esc(r.listingId)}" style="box-shadow:none"><span class="th">${thumb(r.snap)}</span><span><b style="font-size:18px">${esc(r.snap.model)}</b><small>${esc(r.snap.brand)} · ${eur(r.snap.price)}/Tag</small><small>${out ? 'Verleiher' : 'Mieter'}: <b style="display:inline;font-size:12.5px">${esc(p.name)}</b></small></span></button>
@@ -790,8 +798,17 @@ function toast(msg, icon = 'check') {
 
 /* Gruppen: wechseln, einladen, neu anlegen, beitreten, verlassen */
 const inviteLink = g => `${location.origin}${location.pathname}?join=${g.invite_code}`;
+function needGroup(text) {
+  const s = sheet('Gruppe gründen oder beitreten', `<p class="psub" style="margin:0 0 12px">${esc(text)}</p>
+    <div class="row2"><button class="btn g s" data-gact="new">${ic('plus', 18)}Gruppe gründen</button><button class="btn o s" data-gact="join">${ic('inbox', 18)}Per Code beitreten</button></div>`);
+  s.el.addEventListener('click', e => {
+    const a = e.target.closest('[data-gact]')?.dataset.gact;
+    if (a === 'new') { s.close(); openCreateGroup(); }
+    if (a === 'join') { s.close(); openJoinGroup(); }
+  });
+}
 function openGroup() {
-  const g = grp(); if (!g) return;
+  const g = grp(); if (!g) return needGroup('Du bist noch in keiner Gruppe. Du siehst öffentliche Geräte von allen. Mit einer Gruppe teilst du Werkzeug im Freundeskreis – zum Gruppenpreis.');
   const mem = membersOf(g.id).map(m => m.user_id);
   const others = mem.filter(id => id !== D.uid);
   const s = sheet('Gruppen', `
@@ -1000,8 +1017,9 @@ function openProto(id, kind) {
     if (!cond) { $('#cErr', el).hidden = false; return; }
     if (cond === 'Beschädigt' && note.length < 3) { $('#nErr', el).hidden = false; $('#nt', el).classList.add('err'); $('#nt', el).focus(); return; }
     run($('#pSave', el), async () => {
-      await q(sb.from('bookings').update({[kind]:{cond, note, photo, at:ymd(today()), by:D.uid}, status:kind === 'handover' ? 'aktiv' : 'abgeschlossen'}).eq('id', r.id));
-      s.close(); await reload(); render(); toast(kind === 'handover' ? 'Übergabe erfasst – viel Spaß beim Werkeln!' : 'Rückgabe erfasst – Miete abgeschlossen');
+      await q(sb.from('bookings').update(kind === 'handover' ? {handover:{cond, note, photo, by:D.uid}, status:'aktiv'} : {ret:{cond, note, photo, by:D.uid}}).eq('id', r.id));
+      const other = firstName(person(r.dir === 'out' ? r.snap.owner : r.from).name);
+      s.close(); await reload(); render(); toast(kind === 'handover' ? 'Übergabe erfasst – viel Spaß beim Werkeln!' : `Rückgabe erfasst – ${other} muss noch bestätigen`);
     });
   });
 }
@@ -1182,7 +1200,8 @@ function doAct(a, d, btn) {
   const setStatus = (status, msg, icon) => run(null, async () => { await q(sb.from('bookings').update({status}).eq('id', r.id)); await reload(); render(); toast(msg, icon); });
   switch (a) {
     case 'back': return back();
-    case 'newListing': return openNew();
+    case 'newListing': return D.gid ? openNew() : needGroup('Für eigene Angebote brauchst du eine Gruppe. Gründe eine – auch allein – und biete deine Geräte dann der Gruppe oder allen an.');
+    case 'solo': S.solo = true; save(); tab = 'home'; return render(true);
     case 'group': return openGroup();
     case 'location': return openLocation(false);
     case 'gps': return openLocation(true);
@@ -1193,6 +1212,8 @@ function doAct(a, d, btn) {
     case 'decline': return ask('Anfrage ablehnen?', `${person(r.from).name} bekommt eine Absage für ${r.snap.model}.`, 'Ablehnen', true, () => setStatus('abgelehnt', 'Anfrage abgelehnt', 'x'));
     case 'withdraw': return ask('Anfrage zurückziehen?', 'Der Zeitraum wird wieder freigegeben.', 'Zurückziehen', true, () => setStatus('storniert', 'Anfrage zurückgezogen', 'x'));
     case 'proto': return openProto(d.id, d.kind);
+    case 'retOk': return ask('Rückgabe bestätigen?', `Danach ist die Miete abgeschlossen und wird nach ${plural(runDays(r), 'Tag', 'Tagen')} abgerechnet.`, 'Bestätigen', false, () => setStatus('abgeschlossen', 'Rückgabe bestätigt – Miete abgeschlossen'));
+    case 'retUndo': return ask('Erfassung zurücknehmen?', 'Die Rückgabe gilt dann als nicht erfasst. Du kannst sie später neu erfassen.', 'Zurücknehmen', true, () => run(null, async () => { await q(sb.from('bookings').update({ret:null}).eq('id', r.id)); await reload(); render(); toast('Erfassung zurückgenommen', 'x'); }));
     case 'toggleDone': S.hideDone = !S.hideDone; save(); return render();
     case 'extend': return openExtend(r);
     case 'extCancel': return ask('Verlängerung zurückziehen?', 'Es bleibt beim bisherigen Rückgabedatum.', 'Zurückziehen', true, () => setExt(r, {ext_end:null}, 'Verlängerung zurückgezogen', 'x'));
@@ -1320,11 +1341,13 @@ function gateView() {
       <label class="fl" for="pplace">Dein Stadtteil</label><select class="in" id="pplace">${PLACES.map(p => `<option value="${p.id}" ${S.start.id === p.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select>
       <p class="hint">${ic('pin', 16)}<span>Andere sehen nur den Stadtteil, nie deine Adresse.</span></p>
       <button class="btn g w" type="submit" style="margin-top:14px">Weiter</button></form></div>`;
-  if (!D.groups.length) return `<div class="gw">${gateLogo}
+  if (!D.groups.length && !S.solo) return `<div class="gw">${gateLogo}
     <form class="gcard" data-form="onJoin"><h2>Einer Gruppe beitreten</h2><p>Du hast einen Einladungscode von Freunden?</p>${groupForm('join')}
       <button class="btn n w" type="submit" style="margin-top:14px">Beitreten</button></form>
     <form class="gcard" data-form="onCreate"><h2>Eigene Gruppe gründen</h2><p>Danach lädst du deine Freunde per Link ein.</p>${groupForm('new')}
-      <button class="btn g w" type="submit" style="margin-top:14px">${ic('plus', 18)}Gruppe erstellen</button></form></div>`;
+      <button class="btn g w" type="submit" style="margin-top:14px">${ic('plus', 18)}Gruppe erstellen</button></form>
+    <div class="gcard"><h2>Erst mal ohne Gruppe</h2><p>Sieh dir öffentliche Geräte in deiner Nähe an und leih sie aus. Eine Gruppe kannst du später jederzeit gründen.</p>
+      <button class="btn o w" type="button" data-act="solo" style="margin-top:6px">${ic('globe', 18)}Öffentliche Geräte ansehen</button></div></div>`;
   return '';
 }
 async function sendCode(btn, resend) {
@@ -1390,12 +1413,13 @@ function onBooking(p) {
   if (p.eventType === 'UPDATE' && old && old.status !== n.status) {
     const who = firstName(person(n.renter === D.uid ? n.owner : n.renter).name);
     const msg = {bestaetigt:`${who} hat bestätigt – Treffpunkt freigeschaltet`, abgelehnt:`${who} hat die Anfrage abgelehnt`, storniert:`${who} hat die Anfrage zurückgezogen`,
-      aktiv:`Übergabe von ${n.snap?.model || 'Werkzeug'} erfasst`, abgeschlossen:`Rückgabe von ${n.snap?.model || 'Werkzeug'} erfasst`}[n.status];
-    const by = {bestaetigt:n.owner, abgelehnt:n.owner, storniert:n.renter, aktiv:n.handover?.by, abgeschlossen:n.ret?.by}[n.status];
+      aktiv:`Übergabe von ${n.snap?.model || 'Werkzeug'} erfasst`, abgeschlossen:`${who} hat die Rückgabe bestätigt – Miete abgeschlossen`}[n.status];
+    const by = {bestaetigt:n.owner, abgelehnt:n.owner, storniert:n.renter, aktiv:n.handover?.by, abgeschlossen:n.ret?.ok_by}[n.status];
     if (msg && by && by !== D.uid) toast(msg, n.status === 'abgelehnt' || n.status === 'storniert' ? 'x' : 'check');
   }
   if (p.eventType === 'UPDATE' && old && old.status === n.status) {
     const model = n.snap?.model || 'Werkzeug';
+    if (n.ret && !old.ret && n.ret.by !== D.uid) toast(`${firstName(person(n.ret.by).name)} hat die Rückgabe von ${model} erfasst – bitte bestätigen`, 'inbox');
     if (n.ext_end && !old.extEnd && n.owner === D.uid) toast(`${firstName(person(n.renter).name)} möchte ${model} bis ${fmtD(n.ext_end)} verlängern`, 'inbox');
     if (old.extEnd && n.end_date !== old.end && n.renter === D.uid) toast(`Verlängerung bis ${fmtD(n.end_date)} angenommen`, 'check');
     if (old.extEnd && !n.ext_end && n.end_date === old.end && n.renter === D.uid) toast(`Verlängerung für ${model} wurde abgelehnt`, 'x');
