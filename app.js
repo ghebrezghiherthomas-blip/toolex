@@ -50,25 +50,25 @@ const WORDMARK = `<span class="wm">${MARK()}<span>ToolEx</span></span>`;
 
 /* ================= Daten ================= */
 const PLACES = [
-  {id:'innenstadt', label:'Köln-Innenstadt', short:'Innenstadt', lat:50.9375, lng:6.9497},
-  {id:'ehrenfeld', label:'Köln-Ehrenfeld', short:'Ehrenfeld', lat:50.9497, lng:6.9196},
-  {id:'nippes', label:'Köln-Nippes', short:'Nippes', lat:50.9658, lng:6.9533},
-  {id:'suelz', label:'Köln-Sülz', short:'Sülz', lat:50.9216, lng:6.9264},
-  {id:'lindenthal', label:'Köln-Lindenthal', short:'Lindenthal', lat:50.9367, lng:6.9089},
-  {id:'deutz', label:'Köln-Deutz', short:'Deutz', lat:50.9375, lng:6.9750},
-  {id:'kalk', label:'Köln-Kalk', short:'Kalk', lat:50.9406, lng:7.0047},
-  {id:'muelheim', label:'Köln-Mülheim', short:'Mülheim', lat:50.9620, lng:7.0050},
-  {id:'rodenkirchen', label:'Köln-Rodenkirchen', short:'Rodenkirchen', lat:50.8919, lng:6.9925},
-  {id:'bonn', label:'Bonn-Zentrum', short:'Bonn', lat:50.7374, lng:7.0982}
+  {id:'ulm-mitte', label:'Ulm-Mitte', short:'Ulm-Mitte', lat:48.3984, lng:9.9916},
+  {id:'ulm-weststadt', label:'Ulm-Weststadt', short:'Weststadt', lat:48.3985, lng:9.9745},
+  {id:'ulm-soeflingen', label:'Ulm-Söflingen', short:'Söflingen', lat:48.3962, lng:9.9530},
+  {id:'ulm-eselsberg', label:'Ulm-Eselsberg', short:'Eselsberg', lat:48.4160, lng:9.9560},
+  {id:'ulm-boefingen', label:'Ulm-Böfingen', short:'Böfingen', lat:48.4225, lng:10.0170},
+  {id:'ulm-wiblingen', label:'Ulm-Wiblingen', short:'Wiblingen', lat:48.3625, lng:9.9880},
+  {id:'nu-mitte', label:'Neu-Ulm Zentrum', short:'Neu-Ulm', lat:48.3925, lng:10.0110},
+  {id:'nu-offenhausen', label:'Neu-Ulm Offenhausen', short:'Offenhausen', lat:48.3880, lng:10.0290},
+  {id:'nu-pfuhl', label:'Neu-Ulm Pfuhl', short:'Pfuhl', lat:48.4045, lng:10.0390},
+  {id:'nu-ludwigsfeld', label:'Neu-Ulm Ludwigsfeld', short:'Ludwigsfeld', lat:48.3730, lng:10.0040}
 ];
 const place = id => PLACES.find(p => p.id === id) || PLACES[0];
 
 const PEOPLE = {
-  jonas:{id:'jonas', name:'Jonas Weber', place:'ehrenfeld', since:'März 2024', color:'#0E5A70', area:[50.9512, 6.9168]},
-  mira:{id:'mira', name:'Mira Schulz', place:'nippes', since:'Januar 2024', color:'#1E9E55', area:[50.9671, 6.9512]},
-  ben:{id:'ben', name:'Ben Hoffmann', place:'suelz', since:'Mai 2024', color:'#7A4E0E', area:[50.9228, 6.9301]},
-  lea:{id:'lea', name:'Lea Krüger', place:'lindenthal', since:'Februar 2025', color:'#6B3FA0', area:[50.9348, 6.9052]},
-  tom:{id:'tom', name:'Tom Becker', place:'rodenkirchen', since:'Juli 2024', color:'#B23A48', area:[50.8934, 6.9890]}
+  jonas:{id:'jonas', name:'Jonas Weber', place:'ulm-weststadt', since:'März 2024', color:'#0E5A70', area:[48.3992, 9.9731]},
+  mira:{id:'mira', name:'Mira Schulz', place:'nu-mitte', since:'Januar 2024', color:'#1E9E55', area:[48.3934, 10.0128]},
+  ben:{id:'ben', name:'Ben Hoffmann', place:'ulm-soeflingen', since:'Mai 2024', color:'#7A4E0E', area:[48.3951, 9.9548]},
+  lea:{id:'lea', name:'Lea Krüger', place:'nu-pfuhl', since:'Februar 2025', color:'#6B3FA0', area:[48.4052, 10.0372]},
+  tom:{id:'tom', name:'Tom Becker', place:'ulm-wiblingen', since:'Juli 2024', color:'#B23A48', area:[48.3638, 9.9862]}
 };
 const MEMBER_ORDER = ['jonas','mira','ben','lea','tom'];
 
@@ -91,21 +91,21 @@ const BOSCH = [
 ];
 
 const SEED = [
-  {id:'gsb', bosch:'GSB 18V-55', owner:'jonas', cond:'Sehr gut', acc:['1 × Akku 18 V 4,0 Ah','Schnellladegerät','Bit-Set 10-tlg.','L-BOXX'], booked:[[5,6]], meet:'Subbelrather Str. 140, Hofeinfahrt – bei Weber klingeln'},
-  {id:'udrill', bosch:'UniversalDrill 18V-60', owner:'mira', cond:'Neuwertig', acc:['1 × Akku 18 V 2,0 Ah','Ladegerät','Doppelbit','Koffer'], booked:[], meet:'Neusser Str. 285, vor dem Fahrradkeller'},
-  {id:'gbh', bosch:'GBH 2-28 F', owner:'ben', cond:'Gut', acc:['Wechselbohrfutter 13 mm','Zusatzgriff','Tiefenanschlag','SDS-plus-Bohrer 6/8/10 mm','Koffer'], booked:[[9,11]], meet:'Zülpicher Str. 230, Werkstatt im Hinterhof'},
-  {id:'uimpact', bosch:'UniversalImpact 18V-60', owner:'mira', cond:'Sehr gut', acc:['1 × Akku 18 V 2,0 Ah','Ladegerät','Steinbohrer-Set'], booked:[[2,3]], meet:'Neusser Str. 285, vor dem Fahrradkeller'},
-  {id:'uneo', bosch:'Uneo Maxx', owner:'lea', cond:'Gut', acc:['1 × Akku 18 V 2,5 Ah','Ladegerät','Schnellspannbohrfutter-Aufsatz','Koffer'], booked:[], meet:'Dürener Str. 199, Eingang Gartenseite'},
-  {id:'gsr', bosch:'GSR 18V-55', owner:'ben', cond:'Sehr gut', acc:['2 × Akku 18 V 2,0 Ah','Ladegerät','Gürtelclip','L-BOXX'], booked:[[0,1]], meet:'Zülpicher Str. 230, Werkstatt im Hinterhof'},
-  {id:'gks', bosch:'GKS 18V-57-2 L', owner:'jonas', cond:'Sehr gut', acc:['Kreissägeblatt Holz 165 mm','Parallelanschlag','1 × Akku 18 V 5,5 Ah','Ladegerät'], booked:[], meet:'Subbelrather Str. 140, Hofeinfahrt – bei Weber klingeln'},
+  {id:'gsb', bosch:'GSB 18V-55', owner:'jonas', cond:'Sehr gut', acc:['1 × Akku 18 V 4,0 Ah','Schnellladegerät','Bit-Set 10-tlg.','L-BOXX'], booked:[[5,6]], meet:'Wagnerstraße 40, Hofeinfahrt – bei Weber klingeln'},
+  {id:'udrill', bosch:'UniversalDrill 18V-60', owner:'mira', cond:'Neuwertig', acc:['1 × Akku 18 V 2,0 Ah','Ladegerät','Doppelbit','Koffer'], booked:[], meet:'Augsburger Straße 15, vor dem Fahrradkeller'},
+  {id:'gbh', bosch:'GBH 2-28 F', owner:'ben', cond:'Gut', acc:['Wechselbohrfutter 13 mm','Zusatzgriff','Tiefenanschlag','SDS-plus-Bohrer 6/8/10 mm','Koffer'], booked:[[9,11]], meet:'Harthauser Straße 12, Werkstatt im Hinterhof'},
+  {id:'uimpact', bosch:'UniversalImpact 18V-60', owner:'mira', cond:'Sehr gut', acc:['1 × Akku 18 V 2,0 Ah','Ladegerät','Steinbohrer-Set'], booked:[[2,3]], meet:'Augsburger Straße 15, vor dem Fahrradkeller'},
+  {id:'uneo', bosch:'Uneo Maxx', owner:'lea', cond:'Gut', acc:['1 × Akku 18 V 2,5 Ah','Ladegerät','Schnellspannbohrfutter-Aufsatz','Koffer'], booked:[], meet:'Hauptstraße 22, Pfuhl – Eingang Gartenseite'},
+  {id:'gsr', bosch:'GSR 18V-55', owner:'ben', cond:'Sehr gut', acc:['2 × Akku 18 V 2,0 Ah','Ladegerät','Gürtelclip','L-BOXX'], booked:[[0,1]], meet:'Harthauser Straße 12, Werkstatt im Hinterhof'},
+  {id:'gks', bosch:'GKS 18V-57-2 L', owner:'jonas', cond:'Sehr gut', acc:['Kreissägeblatt Holz 165 mm','Parallelanschlag','1 × Akku 18 V 5,5 Ah','Ladegerät'], booked:[], meet:'Wagnerstraße 40, Hofeinfahrt – bei Weber klingeln'},
   {id:'powermax', model:'PowerMax 32/18V P4A', brand:'Gardena', type:'Akku-Rasenmäher', cat:'Garten', price:8, img:'img/powermax.png?v=3', owner:'tom', cond:'Sehr gut',
    acc:['Grasfangkorb','1 × Akku 18 V 4,0 Ah (POWER FOR ALL)','Ladegerät'], booked:[[4,4]],
    desc:'Leichter Akku-Rasenmäher mit 32 cm Schnittbreite und zentraler Schnitthöhenverstellung. Passt für kleine Rasenflächen und lässt sich platzsparend zusammenklappen.',
-   meet:'Weißer Str. 58, Garage links'},
+   meet:'Donautalstraße 8, Garage links'},
   {id:'easycut', model:'EasyCut 40/18V P4A', brand:'Gardena', type:'Akku-Heckenschere', cat:'Garten', price:5, img:'img/easycut.png?v=3', owner:'lea', cond:'Neuwertig',
    acc:['Messerschutz','1 × Akku 18 V 2,0 Ah (POWER FOR ALL)','Ladegerät'], booked:[],
    desc:'Leichte Akku-Heckenschere mit 40 cm Messerlänge für kleine bis mittelgroße Hecken. Schneidet Zweige bis etwa 16 mm sauber und leise.',
-   meet:'Dürener Str. 199, Eingang Gartenseite'}
+   meet:'Hauptstraße 22, Pfuhl – Eingang Gartenseite'}
 ].map(s => {
   const b = s.bosch && BOSCH.find(x => x.model === s.bosch);
   const p = PEOPLE[s.owner];
@@ -119,8 +119,8 @@ let S;
 function fresh() {
   const t = Date.now();
   return {
-    v:1, start:{src:'manual', id:'innenstadt', label:'Köln-Innenstadt', lat:50.9375, lng:6.9497},
-    radius:5, garden:false, rcat:'Alle', me:{name:'', place:'innenstadt', meet:''}, own:[],
+    v:1, start:{src:'manual', id:'ulm-mitte', label:'Ulm-Mitte', lat:48.3984, lng:9.9916},
+    radius:5, garden:false, rcat:'Alle', me:{name:'', place:'ulm-mitte', meet:''}, own:[],
     requests:[
       mkReq({listingId:'gbh', dir:'out', start:off(-2), end:off(3), ins:true, status:'aktiv', created:t - 4 * 864e5,
         handover:{cond:'Gut', note:'', photo:null, at:off(-2)}}),
@@ -491,7 +491,7 @@ function toast(msg, icon = 'check') {
 
 /* Gruppe */
 function openGroup() {
-  const s = sheet('Werkstattfreunde', `<p class="psub" style="margin:0 0 12px">6 Mitglieder · Werkzeug teilen in Köln</p>
+  const s = sheet('Werkstattfreunde', `<p class="psub" style="margin:0 0 12px">6 Mitglieder · Werkzeug teilen in Ulm und Neu-Ulm</p>
     ${MEMBER_ORDER.map(id => { const p = PEOPLE[id], n = visible().filter(l => l.owner === id).length; return `<button class="setrow" data-open="profile:${id}">${avatar(p, 'm')}<span class="tx"><b>${esc(p.name)}</b><small>${esc(place(p.place).label)} · ${plural(n, 'Angebot', 'Angebote')}</small></span>${ic('chevR', 18)}</button>`; }).join('')}
     <div class="setrow">${avatar(person('me'), 'm')}<span class="tx"><b>${esc(S.me.name || 'Du')}</b><small>${esc(place(S.me.place).label)} · ${plural(S.own.length, 'Angebot', 'Angebote')}</small></span></div>`);
   s.el.addEventListener('click', e => { if (e.target.closest('[data-open]')) s.close(); });
@@ -807,6 +807,14 @@ function editName() {
 
 /* ================= Start ================= */
 S = load() || fresh();
+/* Umzug von alten Ortsdaten: unbekannte Orte auf Ulm-Mitte setzen */
+{
+  const known = id => PLACES.some(p => p.id === id), d = PLACES[0];
+  if (S.start.src === 'manual' && !known(S.start.id)) S.start = {src:'manual', id:d.id, label:d.label, lat:d.lat, lng:d.lng};
+  if (!known(S.me.place)) S.me.place = d.id;
+  S.own.forEach(l => { if (!known(l.place)) { l.place = d.id; l.lat = d.lat + (Math.random() - .5) * 0.004; l.lng = d.lng + (Math.random() - .5) * 0.006; } });
+  S.requests.forEach(r => { const s = SEED.find(x => x.id === r.listingId); if (s && r.dir === 'out') r.snap.meet = s.meet; });
+}
 S.requests.forEach(r => delete r.timer);
 save();
 render(true);
